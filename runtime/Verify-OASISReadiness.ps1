@@ -48,6 +48,8 @@ $toolStatus = [pscustomobject]@{
 }
 
 $supabase = Get-SupabaseLiveStatus
+$supabaseSettings = Get-SupabaseSettings
+$requireSupabase = if ($supabaseSettings) { [bool]$supabaseSettings.autoPublishStatus } else { $false }
 
 $expectedConfigFiles = @(
     'config\oasis.config.json',
@@ -83,11 +85,11 @@ if (-not $desktopStatus.setupExeExists) {
     $nextActions += 'Build setup wrapper: from desktop-app run npm run setup-exe.'
 }
 
-if (-not $supabase.configured) {
+if ($requireSupabase -and -not $supabase.configured) {
     $nextActions += 'Configure Supabase environment values from .env.supabase.example.'
 }
 
-if ($supabase.configured -and -not $supabase.health.connected) {
+if ($requireSupabase -and $supabase.configured -and -not $supabase.health.connected) {
     $nextActions += 'Supabase is configured but not reachable; verify URL, keys, and network access.'
 }
 
@@ -109,6 +111,7 @@ $report = [pscustomobject]@{
     files = $configChecks
     desktop = $desktopStatus
     tools = $toolStatus
+    requireSupabase = $requireSupabase
     supabase = $supabase
     nextActions = $nextActions
 }

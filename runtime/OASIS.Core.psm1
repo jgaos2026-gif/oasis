@@ -670,7 +670,8 @@ function Test-BraidHandshake {
     $updatedNode.lastPeerRuntimeFingerprint = $responderRuntimeFingerprint
     Set-FederationNode -Node $updatedNode | Out-Null
 
-    Write-NoTrustLedger -Domain Bridge -Event (if($passed){'HandshakeVerified'}else{'HandshakeRejected'}) -Data $attestation | Out-Null
+    $handshakeEvent = if ($passed) { 'HandshakeVerified' } else { 'HandshakeRejected' }
+    Write-NoTrustLedger -Domain Bridge -Event $handshakeEvent -Data $attestation | Out-Null
     [pscustomobject]$attestation
 }
 

@@ -66,6 +66,29 @@ switch ($Command.ToLowerInvariant()) {
         $nodeId = if($Arg2){$Arg2}else{'VINTEL'}
         Connect-BraidNode -NodePath $Arg1 -NodeId $nodeId -NodeType Workstation -PavilionId $env:COMPUTERNAME | Format-List
     }
+    'bootstrap-topology' {
+        $localStore = Join-Path $root 'state\braid-storage'
+        $loopbackNodePath = Join-Path $root 'state\braid-loopback-node'
+        $nodeId = if($Arg1){$Arg1}else{'LOOPBACK'}
+
+        if (!(Test-Path "$root\state\braid-root.txt")) {
+            New-Item $localStore -ItemType Directory -Force | Out-Null
+            Set-Content "$root\state\braid-root.txt" $localStore -Encoding ascii
+        }
+
+        Connect-BraidNode -NodePath $loopbackNodePath -NodeId $nodeId -NodeType Server -PavilionId $env:COMPUTERNAME | Out-Null
+        $challenge = New-BraidHandshakeChallenge -NodeId $nodeId
+        $response = New-BraidHandshakeResponse -NodeId $nodeId -ChallengePath $challenge.localPath
+        Test-BraidHandshake -NodeId $nodeId -ChallengePath $challenge.localPath -ResponsePath $response.localPath | Out-Null
+
+        [pscustomobject]@{
+            status = 'BootstrapComplete'
+            nodeId = $nodeId
+            loopbackNodePath = $loopbackNodePath
+            oneSystem = Test-BraidSystemUnity
+            topologyProof = Get-BraidedTopologyProof
+        } | ConvertTo-Json -Depth 12
+    }
     'nodes' {
         Get-BraidNodes | Select-Object nodeId,nodeType,status,connectedUtc,lastHandshakeUtc,nodePath | Format-Table -AutoSize
     }
