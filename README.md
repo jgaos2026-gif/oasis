@@ -119,6 +119,25 @@ The seed follows a root/trunk/branch model:
 
 Sensitive data remains local on each node; only governed proofs are federated through braid.
 
+### One-shot deploy preparation
+
+Run a single command to:
+
+- Build a USB seed bundle
+- Run readiness checks
+- Run one-system and topology proof checks
+- Emit a signed deployment report JSON under `state/`
+
+```powershell
+oasisctl deploy E:\ OASIS-TreeSeed include-dist
+```
+
+You can also run it without USB seeding to only generate a signed readiness/proof report:
+
+```powershell
+oasisctl deploy
+```
+
 ## Daily controls
 
 ```powershell

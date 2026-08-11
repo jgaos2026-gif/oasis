@@ -14,4 +14,6 @@ supabase/.temp/
 supabase/.branches/
 
 seed-test/
+seed-test-deploy/
 ledger/*.jsonl
+state/deploy-report-*.json

@@ -40,6 +40,10 @@ switch ($Command.ToLowerInvariant()) {
         $includeDist = ($Arg3 -eq 'include-dist')
         & "$root\runtime\Export-OASISSeedBundle.ps1" -DestinationPath $Arg1 -SeedLabel $(if($Arg2){$Arg2}else{'OASIS-Seed'}) -IncludeDesktopDist:$includeDist
     }
+    'deploy' {
+        $includeDist = ($Arg3 -eq 'include-dist')
+        & "$root\runtime\Invoke-OASISDeploy.ps1" -UsbPath $Arg1 -SeedLabel $(if($Arg2){$Arg2}else{'OASIS-TreeSeed'}) -IncludeDesktopDist:$includeDist
+    }
     'braid-put' { if(!$Arg1){throw 'Usage: oasisctl braid-put <file> [hot|warm|cold]'}; Add-BraidItem -Path $Arg1 -Tier $(if($Arg2){$Arg2}else{'cold'}) | Format-List }
     'braid-get' { if(!$Arg1 -or !$Arg2){throw 'Usage: oasisctl braid-get <item-id> <destination>'}; Get-BraidItem -Id $Arg1 -Destination $Arg2 }
     'configure-storage' {
