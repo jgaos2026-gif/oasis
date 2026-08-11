@@ -1,0 +1,28 @@
+{
+  "contract": "SB689-SOVEREIGN-FEDERATION-v1",
+  "crossing": "StitchbridgeOnly",
+  "domains": {
+    "Guardian": {
+      "authority": ["DefenderHealth", "ThreatObservation", "ProtectedFileDrift"],
+      "mayWrite": ["GuardianLedger", "EvidenceQuarantine"]
+    },
+    "Sentinel": {
+      "authority": ["MemoryPressure", "StorageHealth", "CheckpointReadiness"],
+      "mayWrite": ["SentinelLedger", "BraidManifests"]
+    }
+  },
+  "promotionRule": "VerifyValidateCertifySameGenerationAndHash",
+  "directSpineAccess": false,
+  "automaticDestructivePurge": false,
+  "federationPrivacy": {
+    "proofRequired": true,
+    "unityIdRequired": true,
+    "sharedArtifacts": [
+      "Attestations",
+      "ProofBundles",
+      "LedgerHeads"
+    ],
+    "sensitiveDataLeavesNode": false,
+    "privateDataPolicy": "Each OASIS node retains private and sensitive data locally; federation exchanges only governed proofs."
+  }
+}

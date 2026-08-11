@@ -35,6 +35,11 @@ switch ($Command.ToLowerInvariant()) {
         $desktopArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$root\runtime\Start-OASISDesktopApp.ps1`""
         Start-Process -FilePath $pwsh -ArgumentList $desktopArgs
     }
+    'seed-usb' {
+        if(!$Arg1){throw 'Usage: oasisctl seed-usb <usb-path> [seed-label] [include-dist]'}
+        $includeDist = ($Arg3 -eq 'include-dist')
+        & "$root\runtime\Export-OASISSeedBundle.ps1" -DestinationPath $Arg1 -SeedLabel $(if($Arg2){$Arg2}else{'OASIS-Seed'}) -IncludeDesktopDist:$includeDist
+    }
     'braid-put' { if(!$Arg1){throw 'Usage: oasisctl braid-put <file> [hot|warm|cold]'}; Add-BraidItem -Path $Arg1 -Tier $(if($Arg2){$Arg2}else{'cold'}) | Format-List }
     'braid-get' { if(!$Arg1 -or !$Arg2){throw 'Usage: oasisctl braid-get <item-id> <destination>'}; Get-BraidItem -Id $Arg1 -Destination $Arg2 }
     'configure-storage' {
@@ -62,6 +67,9 @@ switch ($Command.ToLowerInvariant()) {
     }
     'one-system' {
         Test-BraidSystemUnity | ConvertTo-Json -Depth 10
+    }
+    'topology-proof' {
+        Get-BraidedTopologyProof | ConvertTo-Json -Depth 12
     }
     'braid-handshake' {
         if(!$Arg1){throw 'Usage: oasisctl braid-handshake <issue|respond|verify> <node-id>'}

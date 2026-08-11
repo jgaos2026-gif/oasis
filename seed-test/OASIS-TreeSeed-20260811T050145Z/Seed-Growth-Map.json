@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "seedUtc": "2026-08-11T05:04:08.3158478Z",
+  "seedLabel": "OASIS-TreeSeed",
+  "unityId": "OASIS-ONE",
+  "runtimeFingerprint": "cf30a91fea99017c924dd73bf40326a15983510b2d5a7bf3881e0aee253f65f0",
+  "metaphor": {
+    "root": "contracts and policy",
+    "trunk": "runtime and control room",
+    "branches": [
+      "desktop app",
+      "supabase backend",
+      "federated braid nodes"
+    ],
+    "growthRule": "Each new OASIS node connects through braid handshake and proves unity with local sovereignty."
+  },
+  "payload": {
+    "bundleRoot": "C:\\Users\\johna\\Downloads\\OASIS_Pavilion_Defensive_Foundation_v1.0\\OASIS-Pavilion\\seed-test\\OASIS-TreeSeed-20260811T050145Z\\OASIS-Pavilion",
+    "oneButtonInstaller": "C:\\Users\\johna\\Downloads\\OASIS_Pavilion_Defensive_Foundation_v1.0\\OASIS-Pavilion\\seed-test\\OASIS-TreeSeed-20260811T050145Z\\Install-OASIS-OneButton.cmd",
+    "includesDesktopDist": true
+  }
+}

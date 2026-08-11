@@ -216,6 +216,8 @@ function Write-NoTrustLedger {
           [Parameter(Mandatory)][object]$Data)
     $root = Get-OasisRoot
     $ledger = Join-Path $root "ledger\$($Domain.ToLowerInvariant()).jsonl"
+    $ledgerDir = Split-Path -Parent $ledger
+    if (!(Test-Path $ledgerDir)) { New-Item $ledgerDir -ItemType Directory -Force | Out-Null }
     $previous = 'GENESIS'
     if (Test-Path $ledger) {
         $last = Get-Content $ledger -Tail 1 -ErrorAction SilentlyContinue
@@ -860,6 +862,83 @@ function Test-BraidSystemUnity {
         allNodesVerified = if ($connectedCount -gt 0) { $allVerified } else { $false }
         oneSystemProven = if ($connectedCount -gt 0) { $allMatch -and $allVerified } else { $false }
         nodes = $evaluated
+    }
+}
+
+function Get-BraidedTopologyProof {
+    [CmdletBinding()]
+    param()
+
+    $root = Get-OasisRoot
+    $unity = Get-OasisUnityContext
+    $systemUnity = Test-BraidSystemUnity
+    $nodes = @($systemUnity.nodes)
+
+    $contractPath = Join-Path $root 'contracts\federation.contract.json'
+    $contract = if (Test-Path $contractPath) { Get-Content $contractPath -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+
+    $privacy = Get-ObjectPropertyValue $contract 'federationPrivacy'
+    $topology = Get-ObjectPropertyValue $contract 'braidedComputationalTopology'
+
+    $proofRequired = if ($privacy) { [bool](Get-ObjectPropertyValue $privacy 'proofRequired') } else { $false }
+    $unityRequired = if ($privacy) { [bool](Get-ObjectPropertyValue $privacy 'unityIdRequired') } else { $false }
+    $sensitiveDataLocal = if ($privacy) { -not [bool](Get-ObjectPropertyValue $privacy 'sensitiveDataLeavesNode') } else { $false }
+    $noDirectSpineAccess = -not [bool](Get-ObjectPropertyValue $contract 'directSpineAccess')
+
+    $localNodeId = $env:COMPUTERNAME
+    $vertices = @([pscustomobject]@{ nodeId = $localNodeId; role = 'LocalRoot'; unityId = $unity.unityId })
+    foreach ($node in $nodes) {
+        $vertices += [pscustomobject]@{ nodeId = $node.nodeId; role = 'FederatedNode'; unityId = $node.nodeUnityId }
+    }
+
+    $edges = @()
+    foreach ($node in $nodes) {
+        $edges += [pscustomobject]@{
+            from = $localNodeId
+            to = $node.nodeId
+            type = 'BraidHandshakeEdge'
+            verified = $node.verified
+            unityAligned = $node.matchesUnity
+        }
+    }
+
+    $connectedCount = $systemUnity.connectedNodes
+    $allEdgesVerified = ($connectedCount -gt 0) -and $systemUnity.allNodesVerified
+    $allEdgesUnityAligned = ($connectedCount -gt 0) -and $systemUnity.allNodesMatchUnity
+
+    $axioms = [ordered]@{
+        SovereignNodeLocality = $sensitiveDataLocal
+        ProofBoundExchange = $proofRequired
+        UnityIdentity = $unityRequired -and $systemUnity.enforceUnityProof
+        HashChainedEvidence = Test-Path (Join-Path $root 'ledger')
+        NoDirectSpineAccess = $noDirectSpineAccess
+    }
+
+    $axiomsSatisfied = @($axioms.GetEnumerator() | Where-Object { -not $_.Value }).Count -eq 0
+    $theoremProven = $axiomsSatisfied -and $allEdgesVerified -and $allEdgesUnityAligned
+
+    [pscustomobject]@{
+        schema = 1
+        utc = [DateTime]::UtcNow.ToString('o')
+        theory = if ($topology) { Get-ObjectPropertyValue $topology 'theory' } else { 'Braided Computational Topology' }
+        topologyClass = if ($topology) { Get-ObjectPropertyValue $topology 'topologyClass' } else { 'BraidedStarFederation' }
+        unityId = $unity.unityId
+        runtimeFingerprint = $unity.runtimeFingerprint
+        connectedNodes = $connectedCount
+        vertices = $vertices
+        edges = $edges
+        invariants = $axioms
+        edgeVerification = [ordered]@{
+            allEdgesVerified = $allEdgesVerified
+            allEdgesUnityAligned = $allEdgesUnityAligned
+        }
+        theoremProven = $theoremProven
+        failureReasons = @(
+            if (-not $axiomsSatisfied) { 'One or more braided topology axioms are not satisfied.' }
+            if ($connectedCount -eq 0) { 'No federated nodes connected through braid yet.' }
+            if ($connectedCount -gt 0 -and -not $allEdgesVerified) { 'At least one braid edge is not handshake-verified.' }
+            if ($connectedCount -gt 0 -and -not $allEdgesUnityAligned) { 'At least one braid edge is not aligned to the shared unityId.' }
+        ) | Where-Object { $_ }
     }
 }
 

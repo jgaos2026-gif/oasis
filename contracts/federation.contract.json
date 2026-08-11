@@ -24,5 +24,17 @@
     ],
     "sensitiveDataLeavesNode": false,
     "privateDataPolicy": "Each OASIS node retains private and sensitive data locally; federation exchanges only governed proofs."
+  },
+  "braidedComputationalTopology": {
+    "theory": "Braided Computational Topology",
+    "topologyClass": "BraidedStarFederation",
+    "axioms": [
+      "SovereignNodeLocality",
+      "ProofBoundExchange",
+      "UnityIdentity",
+      "HashChainedEvidence",
+      "NoDirectSpineAccess"
+    ],
+    "proofCondition": "All federated edges must be handshake-verified and bound to one unityId while sensitive data remains local."
   }
 }

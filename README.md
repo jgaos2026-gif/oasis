@@ -94,6 +94,31 @@ You can also wire it during install:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-Pavilion.ps1 -ThinkTankBraidPath F:\THINKTANK_BRAID
 ```
 
+## USB seed and one-button install
+
+Build a full OASIS seed bundle onto a USB path with one command:
+
+```powershell
+oasisctl seed-usb E:\ OASIS-TreeSeed include-dist
+```
+
+This creates a timestamped seed folder on the USB with:
+
+- Full OASIS package (`OASIS-Pavilion`)
+- One-button launcher (`Install-OASIS-OneButton.cmd`)
+- One-button PowerShell installer wrapper (`Install-OASIS-OneButton.ps1`)
+- Growth map metadata (`Seed-Growth-Map.json`)
+
+On the target machine, run `Install-OASIS-OneButton.cmd` as Administrator.
+
+The seed follows a root/trunk/branch model:
+
+- Root: contracts and federation policy
+- Trunk: runtime and control room
+- Branches: desktop app, supabase backend, federated braid nodes
+
+Sensitive data remains local on each node; only governed proofs are federated through braid.
+
 ## Daily controls
 
 ```powershell
@@ -133,9 +158,12 @@ oasisctl connect-vintel \\VINTEL\BRAID\OASIS_BRAID
 oasisctl braid-handshake issue VINTEL
 oasisctl braid-handshake verify VINTEL
 oasisctl one-system
+oasisctl topology-proof
 ```
 
 `one-system` returns whether every connected node is both handshake-verified and bound to the same `braid.unityId`.
+
+`topology-proof` returns a formal Braided Computational Topology proof report over vertices, braid edges, and invariants from the federation contract.
 
 ### Proof handshake workflow
 
