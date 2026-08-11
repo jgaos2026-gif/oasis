@@ -1,19 +1,21 @@
 {
-  "name": "oasis-bct",
-  "version": "0.1.0",
+  "name": "universal-oasis",
+  "version": "1.0.0",
   "private": true,
-  "packageManager": "npm@11.9.0",
+  "packageManager": "pnpm@11.16.0",
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "npm run dev --workspace @oasis/control-plane",
-    "build": "npm run build --workspace @oasis/control-plane",
+    "dev": "pnpm --filter @oasis/desktop start",
+    "desktop": "pnpm --filter @oasis/desktop start",
     "typecheck": "tsc -b --pretty false",
-    "test": "vitest run",
-    "verify": "npm run typecheck && npm run test && npm run build"
+    "test": "pnpm --filter @oasis/desktop test",
+    "verify": "pnpm typecheck && pnpm test",
+    "pack": "pnpm --filter @oasis/desktop pack",
+    "dist": "pnpm --filter @oasis/desktop dist",
+    "web": "pnpm --filter @oasis/control-plane dev"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "typescript": "^5.9.0",
-    "vitest": "^3.2.0"
+    "typescript": "7.0.2"
   }
 }
