@@ -17,3 +17,4 @@ seed-test/
 seed-test-deploy/
 ledger/*.jsonl
 state/deploy-report-*.json
+state/
