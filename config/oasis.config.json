@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "heartbeatSeconds": 300,
+  "ram": {
+    "warningPercent": 72,
+    "dangerPercent": 84,
+    "criticalPercent": 92
+  },
+  "braid": {
+    "hotMaxMiB": 256,
+    "warmMaxMiB": 2048,
+    "verifyAfterMove": true,
+    "unityId": "OASIS-ONE",
+    "enforceUnityProof": true
+  },
+  "retention": {
+    "evidenceDays": 90,
+    "telemetryDays": 30,
+    "managedCacheHours": 24
+  },
+  "protectedSections": [
+    "Runtime",
+    "Config",
+    "Contracts"
+  ],
+  "supabase": {
+    "autoStartLocalStack": false,
+    "projectRef": "",
+    "schema": "public",
+    "statusTable": "oasis_status",
+    "eventTable": "oasis_events",
+    "autoPublishStatus": false
+  }
+}

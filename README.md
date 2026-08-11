@@ -1,1 +1,235 @@
-# oasis
+# OASIS Pavilion Defensive Foundation
+
+This package installs a conservative, auditable Windows foundation for an HP Pavilion all-in-one with 8 GB RAM, a 1 TB internal SSD, and an optional 2 TB external SSD.
+
+It implements the named OASIS roles as Windows automation:
+
+- **IronLink3** — local heartbeat and health transport.
+- **SB688 Guardian** — Microsoft Defender and protected-file integrity patrol.
+- **SB689 Stitchbridge** — the only governed crossing between the two sovereign patrol domains.
+- **SB670 Ledger** — append-only, hash-chained JSONL evidence.
+- **SB712 Memory Braid** — verified hot/warm/cold SSD loading dock.
+- **SBT800** — resource governor and low-memory policy.
+- **Phoenix Triad** — sectional, setback, and full recovery commands.
+- **Node Brigades** — Hunter, Watchdog, Anchor, Cleaner, Cooler, Verification, Validation, and Certification roles.
+- **One Control Room** — loopback-only interactive command, topology, pressure, proof, and recovery console at `http://127.0.0.1:7888/`.
+
+## One-command install
+
+Extract the ZIP, open **Windows PowerShell as Administrator** in the extracted folder, then run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-Pavilion.ps1
+```
+
+The installer adds PowerShell 7, Visual Studio Code, Git, Node.js LTS, and the Supabase CLI. Docker Desktop is deliberately optional because the full local Supabase stack is heavy for an 8 GB machine. Add `-InstallDocker` only when local Supabase containers are truly needed:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-Pavilion.ps1 -InstallDocker
+```
+
+## Desktop app
+
+After installation, launch the OASIS Control Room as a desktop window from the new shortcut on the desktop or by running:
+
+```powershell
+oasisctl desktop
+```
+
+The installer now deploys a packaged desktop build when present at `desktop-app\dist\OASIS Control Room-win32-x64`. It also creates Desktop and Start Menu launchers, and attempts to place a taskbar-pinned launcher link.
+
+If no packaged build is present, `oasisctl desktop` falls back to the browser-shell mode.
+
+### Build desktop artifacts
+
+From `desktop-app`:
+
+```powershell
+npm run dist
+```
+
+This creates the app folder output at:
+
+`desktop-app\dist\OASIS Control Room-win32-x64\`
+
+To generate a setup executable wrapper:
+
+```powershell
+npm run setup-exe
+```
+
+To build both in one step:
+
+```powershell
+npm run dist:all
+```
+
+Setup EXE output path:
+
+`desktop-app\dist\OASIS-Control-Room-Setup.exe`
+
+## Deploy
+
+Deployment is the same installer flow: it lays down the OASIS foundation under `C:\OASIS`, registers the patrol and Control Room scheduled tasks, creates the hash-chained ledger, and writes the certified checkpoint used for recovery.
+
+If the external SSD is not connected during installation, connect it later and run:
+
+```powershell
+oasisctl configure-storage -Path E:\OASIS_BRAID
+```
+
+Replace `E:` with the actual external SSD letter.
+
+To connect Pavilion to a ThinkTank through the governed Braid crossing:
+
+```powershell
+oasisctl connect-thinktank F:\THINKTANK_BRAID ThinkTank
+```
+
+This creates federated inbox/outbox/attestation folders on both sides, writes `state\federation-link.latest.json`, and records a `BraidFederationConnected` Bridge ledger event.
+
+You can also wire it during install:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-Pavilion.ps1 -ThinkTankBraidPath F:\THINKTANK_BRAID
+```
+
+## Daily controls
+
+```powershell
+oasisctl ready
+oasisctl status
+oasisctl patrol
+oasisctl checkpoint
+oasisctl scan quick
+oasisctl scan full
+oasisctl braid-put C:\path\large-file.zip cold
+oasisctl braid-get <item-id> C:\destination
+```
+
+`oasisctl ready` runs a deployment-readiness audit and returns JSON with missing pieces and next actions.
+
+## Multi-device Braid extension
+
+When a reachable storage path exists (USB, SMB share, NAS sync folder, cloud-mounted drive), you can add additional nodes to the same governed Braid:
+
+```powershell
+oasisctl connect-node \\NAS01\BRAID\pixel8 Pixel8 Android
+oasisctl connect-node \\NAS01\BRAID\iphone15 iPhone15 iPhone
+oasisctl connect-node E:\BRAID\laptop-ops LaptopOps Laptop
+oasisctl nodes
+```
+
+ThinkTank remains a named path:
+
+```powershell
+oasisctl connect-thinktank F:\THINKTANK_BRAID ThinkTank
+```
+
+If VINTEL has its own OASIS node, connect it directly:
+
+```powershell
+oasisctl connect-vintel \\VINTEL\BRAID\OASIS_BRAID
+oasisctl braid-handshake issue VINTEL
+oasisctl braid-handshake verify VINTEL
+oasisctl one-system
+```
+
+`one-system` returns whether every connected node is both handshake-verified and bound to the same `braid.unityId`.
+
+### Proof handshake workflow
+
+Issue a challenge, respond from the other side, then verify:
+
+```powershell
+oasisctl braid-handshake issue Pixel8
+oasisctl braid-handshake respond Pixel8
+oasisctl braid-handshake verify Pixel8
+```
+
+Verification writes an attestation file under that node's `attestations` folder and records a Bridge ledger event.
+
+### Export proof bundles
+
+Export current trust evidence (ledger heads, checkpoint certificate hash, contract hash, node state):
+
+```powershell
+oasisctl braid-proof Pixel8
+oasisctl braid-proof Pixel8 \\NAS01\BRAID\proof-drop
+```
+
+This creates signed-context evidence JSON suitable for cross-device transfer and later verification.
+
+### Continuous relay
+
+To keep all connected nodes synchronized while paths are reachable:
+
+```powershell
+oasisctl braid-relay start
+oasisctl braid-relay status
+oasisctl braid-relay stop
+```
+
+Relay one specific node every 10 seconds:
+
+```powershell
+oasisctl braid-relay start Pixel8 10
+```
+
+Run a single sync sweep without background mode:
+
+```powershell
+oasisctl braid-relay once
+oasisctl braid-relay once Pixel8
+```
+
+The relay writes status to `state\braid-relay.status.json` and records sync evidence into the Bridge ledger.
+
+Recovery is never silently triggered by one alert:
+
+```powershell
+oasisctl phoenix sectional Runtime
+oasisctl phoenix setback
+oasisctl phoenix full
+```
+
+`full` restores only the OASIS foundation from a certified checkpoint. It does not reset Windows or erase personal files. Windows System Restore remains a separate, human-approved recovery layer.
+
+## Security boundary
+
+“Offensive measures” means defensive threat hunting, containment, evidence capture, and hardening. This package does not attack other computers, persist in third-party systems, or purge evidence automatically.
+
+Suspected drift is copied into evidence quarantine, recorded in the no-trust ledger, and held. A repair requires Verification, Validation, and Certification to agree on the same generation and SHA-256 manifest. Microsoft Defender remains the malware authority.
+
+## Supabase
+
+Supabase is wired as the live backend for status snapshots and bridge evidence. The repo now includes the database migration under `supabase/migrations/` and PowerShell helpers in `runtime/`.
+
+The supported Windows CLI installation uses Scoop. Verify it with:
+
+```powershell
+supabase --version
+supabase --help
+```
+
+To publish to a live Supabase project, set these environment variables before running `oasisctl supabase push` or enabling automatic patrol publishing:
+
+```powershell
+$env:OASIS_SUPABASE_PROJECT_REF = 'your-project-ref'
+$env:OASIS_SUPABASE_SERVICE_ROLE_KEY = 'your-service-role-key'
+# Optional if you prefer a direct URL or a different region/domain.
+$env:OASIS_SUPABASE_URL = 'https://your-project-ref.supabase.co'
+```
+
+An editable template is available at [.env.supabase.example](.env.supabase.example).
+
+Then verify connectivity and publish a snapshot:
+
+```powershell
+oasisctl supabase ping
+oasisctl supabase push
+```
+
+If you want the Control Room to publish after each patrol, set `supabase.autoPublishStatus` to `true` in `config/oasis.config.json`.
+
+Local Supabase uses Docker and should be started only when needed. Do not expose its development services to the public internet.
