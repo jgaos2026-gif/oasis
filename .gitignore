@@ -12,3 +12,6 @@ Thumbs.db
 
 supabase/.temp/
 supabase/.branches/
+
+seed-test/
+ledger/*.jsonl
