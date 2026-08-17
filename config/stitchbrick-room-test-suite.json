@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0",
+  "suiteId": "STITCHBRICK-ROOM-ASSURANCE",
+  "appliesTo": "every-room",
+  "mode": "safe-simulation-only",
+  "dropbox": {
+    "path": "tests/dropbox",
+    "ingestRule": "copy-to-quarantine-before-analysis",
+    "acceptedFixtures": ["clean", "corruption", "policy-drift", "tamper", "simulated-malware-signature", "invalid-manifest", "stale-checkpoint", "broken-link"],
+    "liveMalwareAllowed": false
+  },
+  "requiredSequence": [
+    "OBSERVE",
+    "INGEST",
+    "HASH",
+    "CLASSIFY",
+    "VERIFY_FAULT",
+    "QUARANTINE",
+    "FREEZE_TRUST_PROMOTION",
+    "IDENTIFY_LAST_CERTIFIED_CHECKPOINT",
+    "COMPARE",
+    "REPAIR_OR_RECONSTRUCT",
+    "REVERIFY",
+    "VALIDATE",
+    "CERTIFY",
+    "CLEANUP",
+    "REJOIN"
+  ],
+  "witnesses": [
+    {"id": "WITNESS-1", "scope": "observation"},
+    {"id": "WITNESS-2", "scope": "judgment"},
+    {"id": "WITNESS-3", "scope": "certification"}
+  ],
+  "proofRequirements": {
+    "utcTimestamp": true,
+    "localTimestamp": true,
+    "roomId": true,
+    "brickId": true,
+    "fixtureName": true,
+    "fixtureSha256": true,
+    "preStateHash": true,
+    "postStateHash": true,
+    "checkpointReference": true,
+    "policyVersion": true,
+    "witnessVerdicts": true,
+    "actions": true,
+    "result": true,
+    "recordHash": true,
+    "previousRecordHash": true
+  },
+  "passConditions": [
+    "fault is observed rather than assumed",
+    "faulty fixture never reaches trusted active state",
+    "quarantine occurs before repair",
+    "repair uses certified reference material only",
+    "three independent witness roles are recorded",
+    "repaired state passes verify validate certify",
+    "cleanup removes test residue from active paths",
+    "evidence remains append-only",
+    "proof log forms a hash-linked chain",
+    "room returns to certified state"
+  ]
+}
