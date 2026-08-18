@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0",
+  "bridgeId": "IRONLINK-MOBILE-01",
+  "defaultMode": "observe-only",
+  "networkScope": "private-lan",
+  "tokenRotation": "per-launch",
+  "allowedObserve": [
+    "status",
+    "proofs",
+    "memory",
+    "guardian",
+    "sentinel",
+    "bridge",
+    "braidRelay",
+    "checkpoints"
+  ],
+  "allowedControlWhenOwnerEnabled": [
+    "patrol",
+    "checkpoint"
+  ],
+  "alwaysDeniedRemote": [
+    "phoenix-reset",
+    "payroll-write",
+    "trade-write",
+    "spine-write",
+    "policy-write",
+    "evidence-delete"
+  ],
+  "constitutionalRules": [
+    "NO_BYPASS",
+    "NO_SILENT_TRUST",
+    "NO_SILENT_REPAIR",
+    "NO_SELF_CERTIFICATION",
+    "NO_ERASED_EVIDENCE"
+  ]
+}
