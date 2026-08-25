@@ -40,6 +40,16 @@ The installer now deploys a packaged desktop build when present at `desktop-app\
 
 If no packaged build is present, `oasisctl desktop` falls back to the browser-shell mode.
 
+## IROONLINK3 control-room import
+
+The local JGAOS2026-GIF One Room control-room source is tracked under `apps/iroonlink3-control-room/`. It remains a local-first runtime with owner-gated requests and no automatic payments, messaging, deployment, connector action, or hack-back behavior.
+
+Run its full verification suite from the repo root with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\apps\iroonlink3-control-room\Verify-IROONLINK3.ps1
+```
+
 ### Build desktop artifacts
 
 From `desktop-app`:
