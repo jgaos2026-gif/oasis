@@ -220,9 +220,9 @@ const ROOM_STATUS_REGISTRY = [
     id: 'AVA_BRICKOS',
     name: 'AVA BrickOS',
     action: 'AVA_BRICKOS_SYNC',
-    boundary: 'LOCAL_ASSISTIVE_DECISION_SUPPORT_OWNER_APPROVAL_REQUIRED',
+    boundary: 'LOCAL_AVA_OWNER_COMMUNICATION_OPEN_NO_EXTERNAL_ACTION',
     missingState: 'LOCAL_STATUS_NOT_REPORTED',
-    role: 'AVA/System B decision-support surface for owner sovereignty, verify, quarantine, and proof notes.',
+    role: 'AVA/System B local communication room for direct owner conversation, notes, verify, quarantine, and proof capture.',
     candidates: AVA_STATUS_CANDIDATES,
     programs: ['WATCHDOG_PROGRAM', 'CONTROL_ROOM_BROWSER_JS'],
   },
@@ -908,8 +908,8 @@ const topology = {
     {
       id: 'AVA_BRICKOS',
       name: 'AVA BrickOS',
-      role: 'Decision-support and owner-sovereignty surface for verify, quarantine, and proof notes.',
-      state: 'OWNER_ASSISTIVE_LOCAL_ONLY',
+      role: 'Open local owner communication surface for AVA conversation, notes, verify, quarantine, and proof capture.',
+      state: 'OWNER_AVA_COMMUNICATION_OPEN_LOCAL',
       command: true,
     },
     {

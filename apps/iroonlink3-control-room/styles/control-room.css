@@ -271,6 +271,86 @@ h2 {
   resize: vertical;
 }
 
+.ava-conversation {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid rgba(113, 214, 255, 0.24);
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, rgba(113, 214, 255, 0.1), transparent 48%),
+    rgba(3, 7, 18, 0.58);
+}
+
+.ava-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.ava-heading h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.ava-thread {
+  display: grid;
+  gap: 10px;
+  max-height: 280px;
+  min-height: 120px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ava-message {
+  display: grid;
+  gap: 5px;
+  max-width: min(100%, 560px);
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(113, 214, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(2, 5, 14, 0.68);
+  overflow-wrap: anywhere;
+}
+
+.ava-message.owner {
+  justify-self: end;
+  border-color: rgba(255, 215, 106, 0.3);
+  background: rgba(255, 215, 106, 0.1);
+}
+
+.ava-message strong {
+  color: var(--cyan);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ava-message.owner strong {
+  color: var(--gold);
+}
+
+.ava-message p {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.ava-form {
+  display: grid;
+  gap: 10px;
+}
+
+.ava-input {
+  min-height: 88px;
+  resize: vertical;
+}
+
 .button-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));

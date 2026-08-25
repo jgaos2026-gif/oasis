@@ -29,6 +29,10 @@ def main() -> None:
         "data-action=\"OASIS_UNITY_SYNC\"",
         "data-action=\"OASIS_PRIME_SYNC\"",
         "data-action=\"AVA_BRICKOS_SYNC\"",
+        "Open AVA",
+        "id=\"avaThread\"",
+        "id=\"avaMessage\"",
+        "id=\"avaForm\"",
         "data-action=\"PHENOX_TRIO_SYNC\"",
         "data-action=\"STITCHBRIDGE_SYNC\"",
         "OASIS Unity Switchboard",
@@ -58,6 +62,12 @@ def main() -> None:
         "PHOENIX_TRIAD_RESET",
         "OASIS_PRIME_SYNC",
         "AVA_BRICKOS_SYNC",
+        "OWNER_AVA_COMMUNICATION_OPEN_LOCAL",
+        "AVA local communication opened",
+        "jgaos2026gif.avaConversation.v1",
+        "generateAvaReply",
+        "renderAvaConversation",
+        "submitAvaMessage",
         "PHENOX_TRIO_SYNC",
         "STITCHBRIDGE_SYNC",
     ]
@@ -68,6 +78,8 @@ def main() -> None:
     require("radial-gradient" in style, "showmanship styling missing stage gradients")
     require("subsystem-grid" in style, "subsystem switchboard styling missing")
     require("program-grid" in style, "program inventory styling missing")
+    require("ava-conversation" in style, "AVA conversation styling missing")
+    require("ava-thread" in style, "AVA thread styling missing")
     require("grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));" in style, "control buttons must wrap inside the rail")
     require("overflow-wrap: anywhere;" in style, "room labels and long status text must not overflow behind neighboring boxes")
     require("grid-template-columns: minmax(130px, 0.3fr) minmax(0, 1fr) minmax(180px, 0.35fr);" in style, "ledger details need a shrinkable text column")
@@ -77,6 +89,9 @@ def main() -> None:
     require("/api/brick-one-clip" in readme, "README missing Brick One clip endpoint")
     require("OASIS_UNITY_CONTROL_ROOM" in topology, "source topology missing OASIS unity room")
     require("STITCHBRIDGE_SYNC" in topology, "source topology missing StitchBridge control")
+    require("open local owner communication" in topology, "AVA topology should allow open local owner communication")
+    blocked_ava_boundary = "LOCAL_ASSISTIVE" + "_DECISION_SUPPORT_OWNER_APPROVAL_REQUIRED"
+    require(blocked_ava_boundary not in script, "AVA script still uses approval-restricted communication")
     require((ROOT / "scripts" / "jgaos_protection_node.py").exists(), "protection node missing")
     require((ROOT / "WATCHDOG.ps1").exists(), "watchdog entrypoint missing")
     require((ROOT / "Verify-IROONLINK3.ps1").exists(), "verification launcher missing")

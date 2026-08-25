@@ -137,13 +137,33 @@
           placeholder="Example: Checked Control Room. Connector boundary locked. Owner decision pending."
         ></textarea>
 
+        <section class="ava-conversation" aria-labelledby="ava-conversation-title">
+          <div class="ava-heading">
+            <div>
+              <p class="eyebrow">AVA Local Conversation</p>
+              <h3 id="ava-conversation-title">Open AVA</h3>
+            </div>
+            <button id="clearAvaConversation" type="button" class="room-button ghost">Clear AVA</button>
+          </div>
+          <ol id="avaThread" class="ava-thread" aria-live="polite"></ol>
+          <form id="avaForm" class="ava-form">
+            <label class="field-label" for="avaMessage">Message AVA</label>
+            <textarea
+              id="avaMessage"
+              class="field ava-input"
+              placeholder="Talk to AVA locally."
+            ></textarea>
+            <button class="room-button primary" type="submit">Send to AVA</button>
+          </form>
+        </section>
+
         <div class="button-grid">
           <button class="room-button primary" data-action="OBSERVATION_PULSE">Observe Pulse</button>
           <button class="room-button primary" data-action="X3_CERTIFY_DATA">Certify X3</button>
           <button class="room-button primary" data-action="OASIS_UNITY_SYNC">Unity Sync</button>
           <button class="room-button" data-action="OASIS_ROOM_SYNC">OASIS</button>
           <button class="room-button" data-action="OASIS_PRIME_SYNC">OASIS Prime</button>
-          <button class="room-button" data-action="AVA_BRICKOS_SYNC">AVA</button>
+          <button class="room-button" data-action="AVA_BRICKOS_SYNC">Open AVA</button>
           <button class="room-button" data-action="PHENOX_TRIO_SYNC">Phenox Trio</button>
           <button class="room-button" data-action="STITCHBRIDGE_SYNC">StitchBridge</button>
           <button class="room-button" data-action="PROOF_RECORD">Record Proof</button>

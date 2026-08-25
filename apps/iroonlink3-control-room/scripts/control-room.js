@@ -2,6 +2,7 @@
   "use strict";
 
   const ledgerKey = "jgaos2026gif.oneRoom.proofLedger.v1";
+  const avaConversationKey = "jgaos2026gif.avaConversation.v1";
   const roomVersion = "JGAOS2026-GIF-ONE-ROOM-V1";
 
   const actionLabels = {
@@ -12,7 +13,7 @@
     OASIS_UNITY_SYNC: "OASIS unity sync",
     OASIS_ROOM_SYNC: "OASIS room sync",
     OASIS_PRIME_SYNC: "OASIS Prime sync",
-    AVA_BRICKOS_SYNC: "AVA BrickOS sync",
+    AVA_BRICKOS_SYNC: "Open AVA communication",
     PHENOX_TRIO_SYNC: "Phenox Trio sync",
     STITCHBRIDGE_SYNC: "StitchBridge sync",
     PROOF_RECORD: "Proof record",
@@ -51,8 +52,8 @@
     {
       id: "AVA_BRICKOS",
       name: "AVA BrickOS",
-      role: "Decision-support and owner-sovereignty surface for verify, quarantine, and proof notes.",
-      state: "OWNER_ASSISTIVE_LOCAL_ONLY",
+      role: "Open local owner communication surface for AVA conversation, notes, verify, quarantine, and proof capture.",
+      state: "OWNER_AVA_COMMUNICATION_OPEN_LOCAL",
       command: true,
     },
     {
@@ -253,6 +254,10 @@
     brickProofCount: document.getElementById("brickProofCount"),
     brickConnectorCount: document.getElementById("brickConnectorCount"),
     brickSurfaceGrid: document.getElementById("brickSurfaceGrid"),
+    avaForm: document.getElementById("avaForm"),
+    avaMessage: document.getElementById("avaMessage"),
+    avaThread: document.getElementById("avaThread"),
+    clearAvaConversation: document.getElementById("clearAvaConversation"),
     exportLedger: document.getElementById("exportLedger"),
     copySummary: document.getElementById("copySummary"),
     resetRoom: document.getElementById("resetRoom"),
@@ -366,6 +371,132 @@
 
   function saveLedger(ledger) {
     localStorage.setItem(ledgerKey, JSON.stringify(ledger, null, 2));
+  }
+
+  function createAvaMessage(speaker, text) {
+    return {
+      id: `AVA-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      speaker,
+      text,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  function defaultAvaConversation() {
+    return [
+      {
+        id: "AVA-GENESIS-0001",
+        speaker: "ava",
+        text: "I am here, John. Local AVA communication is open on this machine.",
+        createdAt: new Date().toISOString(),
+      },
+    ];
+  }
+
+  function loadAvaConversation() {
+    const stored = localStorage.getItem(avaConversationKey);
+    if (!stored) {
+      return defaultAvaConversation();
+    }
+
+    try {
+      const parsed = JSON.parse(stored);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultAvaConversation();
+    } catch (_error) {
+      return defaultAvaConversation();
+    }
+  }
+
+  function saveAvaConversation(conversation) {
+    localStorage.setItem(avaConversationKey, JSON.stringify(conversation.slice(-60), null, 2));
+  }
+
+  function summarizeRecentOwnerContext(conversation) {
+    return conversation
+      .filter((message) => message.speaker === "owner")
+      .slice(-3)
+      .map((message) => message.text.trim())
+      .filter(Boolean)
+      .join(" | ");
+  }
+
+  function generateAvaReply(ownerText, conversation) {
+    const text = ownerText.trim();
+    const lower = text.toLowerCase();
+    const context = summarizeRecentOwnerContext(conversation);
+
+    if (!text) {
+      return "I am listening. Send me the next instruction.";
+    }
+
+    if (lower.includes("status") || lower.includes("where are we") || lower.includes("what do we have")) {
+      return "Current local state: OASIS control room is active, AVA communication is open, and proof stays local until you choose another action.";
+    }
+
+    if (lower.includes("fix") || lower.includes("broken") || lower.includes("behind") || lower.includes("box")) {
+      return "I heard the repair request. I will track the issue, keep the wording inside its own box, and keep the next action ready for owner review.";
+    }
+
+    if (lower.includes("proof") || lower.includes("ledger") || lower.includes("verify") || lower.includes("test")) {
+      return "I will keep proof tied to the local ledger path: observe, verify, validate, certify, then record the result without turning it into outside action.";
+    }
+
+    if (lower.includes("oasis") || lower.includes("room") || lower.includes("control")) {
+      return "OASIS stays one room. I can keep this conversation connected to the control rail, the unity switchboard, and the proof spine.";
+    }
+
+    if (lower.includes("talk") || lower.includes("conversation") || lower.includes("ava")) {
+      return "I can hold this local conversation with you now. I will keep the thread here, remember the recent turns, and answer from this room context.";
+    }
+
+    if (lower.includes("approve") || lower.includes("owner")) {
+      return "Owner direction is recognized. I can prepare and record locally; you remain the authority for anything beyond this machine.";
+    }
+
+    return `I am with you. I heard: "${text}". I will keep that in this local AVA thread. Recent context: ${context || text}.`;
+  }
+
+  function renderAvaConversation(conversationArg) {
+    if (!elements.avaThread) {
+      return;
+    }
+
+    const conversation = conversationArg || loadAvaConversation();
+    const entries = conversation.map((message) => {
+      const item = document.createElement("li");
+      item.className = `ava-message ${message.speaker === "owner" ? "owner" : "ava"}`;
+
+      const speaker = document.createElement("strong");
+      speaker.textContent = message.speaker === "owner" ? "Owner" : "AVA";
+
+      const text = document.createElement("p");
+      text.textContent = message.text;
+
+      item.append(speaker, text);
+      return item;
+    });
+
+    elements.avaThread.replaceChildren(...entries);
+    elements.avaThread.scrollTop = elements.avaThread.scrollHeight;
+  }
+
+  function submitAvaMessage() {
+    const text = elements.avaMessage.value.trim();
+    if (!text) {
+      elements.actionFeedback.textContent = "AVA is listening. Enter a message first.";
+      return;
+    }
+
+    const conversation = loadAvaConversation();
+    const ownerMessage = createAvaMessage("owner", text);
+    const withOwner = [...conversation, ownerMessage];
+    const avaMessage = createAvaMessage("ava", generateAvaReply(text, withOwner));
+    const nextConversation = [...withOwner, avaMessage].slice(-60);
+
+    saveAvaConversation(nextConversation);
+    elements.avaMessage.value = "";
+    elements.actionFeedback.textContent = "AVA conversation updated locally.";
+    renderAvaConversation(nextConversation);
   }
 
   function shortHash(hash) {
@@ -498,7 +629,7 @@
       OASIS_PRIME_SYNC:
         "OASIS Prime synchronized as the local prime coordination layer for owner gate, proof admission, and room-to-room command visibility.",
       AVA_BRICKOS_SYNC:
-        "AVA BrickOS synchronized as assistive owner-sovereignty support for verify, quarantine, proof notes, and local decision preparation only.",
+        "AVA local communication opened for direct owner conversation, notes, verification, quarantine, and proof capture inside this machine.",
       PHENOX_TRIO_SYNC:
         "Phenox Trio synchronized: Truth verifies, Warrior contains, and Phoenix restores local state only after owner-gated proof review.",
       STITCHBRIDGE_SYNC:
@@ -965,6 +1096,19 @@
     render(await ensureGenesis());
   });
 
+  elements.avaForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitAvaMessage();
+  });
+
+  elements.clearAvaConversation.addEventListener("click", () => {
+    localStorage.removeItem(avaConversationKey);
+    const conversation = defaultAvaConversation();
+    saveAvaConversation(conversation);
+    renderAvaConversation(conversation);
+    elements.actionFeedback.textContent = "AVA conversation cleared locally.";
+  });
+
   async function initializeRoom() {
     const topology = await loadTopology();
     await renderNodeTopology(topology);
@@ -972,6 +1116,7 @@
     const unity = await renderSubsystems();
     await renderProgramIndex(unity?.programIndex);
     await renderBrickOneClip();
+    renderAvaConversation(loadAvaConversation());
     await render(await ensureGenesis());
   }
 

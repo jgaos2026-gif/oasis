@@ -36,7 +36,7 @@
     },
     {
       "id": "SB689",
-      "role": "System B / AVA BrickOS with owner sovereignty and verify/quarantine",
+      "role": "System B / AVA BrickOS with open local owner communication, verify/quarantine, and proof capture",
       "status": "source_backed_from_memory"
     },
     {
@@ -217,7 +217,7 @@
       {
         "id": "AVA_BRICKOS",
         "control": "AVA_BRICKOS_SYNC",
-        "role": "assistive owner-sovereignty support for verify, quarantine, and proof notes"
+        "role": "open local owner communication for AVA conversation, verify, quarantine, and proof notes"
       },
       {
         "id": "PHENOX_TRIO",

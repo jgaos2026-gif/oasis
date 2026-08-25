@@ -228,9 +228,9 @@ function New-WatchdogSnapshot {
             [ordered]@{
                 id = "AVA_BRICKOS"
                 type = "Assistant"
-                state = "OWNER_ASSISTIVE_LOCAL_ONLY"
+                state = "OWNER_AVA_COMMUNICATION_OPEN_LOCAL"
                 priority = 3
-                role = "AVA BrickOS owner sovereignty, verify, quarantine, and proof notes"
+                role = "AVA BrickOS open local owner communication, verify, quarantine, and proof notes"
                 evidence_status = "LOCAL_STATUS_PENDING_OR_FILE_BACKED"
             }
             [ordered]@{
@@ -262,7 +262,7 @@ function New-WatchdogSnapshot {
                 type = "Edge"
                 state = "ONLINE"
                 priority = 3
-                role = "System B / AVA BrickOS owner sovereignty, verify, and quarantine"
+                role = "System B / AVA BrickOS open local owner communication, verify, and quarantine"
                 evidence_status = "SOURCE_BACKED_FROM_MEMORY_PENDING_LOCAL_REFRESH"
             }
             [ordered]@{
