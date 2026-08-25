@@ -32,19 +32,37 @@ $patterns = @(
     'FREEZE_TRUST_PROMOTION',
     'PHOENIX_TRIO',
     'EVENT_HUB',
+    'ACTION_REQUEST',
+    'proposal only',
+    'APPROVE',
+    'APPROVAL',
+    'EXECUTE',
+    'EXECUTOR',
     'QUARANTINE',
+    'REPAIR',
+    'ROLLBACK',
+    'REJOIN',
+    'CERTIFY',
+    'CERTIFICATION',
     'RECOVERY',
-    'repair',
-    'trust promotion'
+    'trust promotion',
+    'owner approval',
+    'authority',
+    'capability token',
+    'signed action',
+    'dual auth',
+    'dual-auth'
 )
 
 $result = [ordered]@{
-    schema = 1
+    schema = 2
     utc = [DateTime]::UtcNow.ToString('o')
     root = $IronlinkRoot
     exists = Test-Path $IronlinkRoot
     files = @()
-    candidateEnablementFiles = @()
+    candidateApprovalFiles = @()
+    candidateExecutionFiles = @()
+    candidatePromotionFiles = @()
     notes = @()
 }
 
@@ -65,11 +83,18 @@ if (-not $result.exists) {
                 sha256 = Get-Sha256 $file.FullName
                 matches = $matches
             }
-            $result.files += [pscustomobject]$entry
+            $obj = [pscustomobject]$entry
+            $result.files += $obj
 
             $matchNames = @($matches | ForEach-Object { $_.pattern })
-            if ($matchNames -contains 'Live Repair' -or $matchNames -contains 'Trust Promotion' -or $matchNames -contains 'FREEZE_TRUST_PROMOTION') {
-                $result.candidateEnablementFiles += [pscustomobject]$entry
+            if ($matchNames -contains 'APPROVE' -or $matchNames -contains 'APPROVAL' -or $matchNames -contains 'owner approval' -or $matchNames -contains 'authority' -or $matchNames -contains 'dual auth' -or $matchNames -contains 'dual-auth') {
+                $result.candidateApprovalFiles += $obj
+            }
+            if ($matchNames -contains 'EXECUTE' -or $matchNames -contains 'EXECUTOR' -or $matchNames -contains 'REPAIR' -or $matchNames -contains 'ROLLBACK' -or $matchNames -contains 'REJOIN' -or $matchNames -contains 'QUARANTINE') {
+                $result.candidateExecutionFiles += $obj
+            }
+            if ($matchNames -contains 'Trust Promotion' -or $matchNames -contains 'FREEZE_TRUST_PROMOTION' -or $matchNames -contains 'CERTIFY' -or $matchNames -contains 'CERTIFICATION') {
+                $result.candidatePromotionFiles += $obj
             }
         }
     }
@@ -85,5 +110,7 @@ $reportSha = Get-Sha256 $OutputPath
     report = $OutputPath
     reportSha256 = $reportSha
     filesMatched = @($result.files).Count
-    candidateEnablementFiles = @($result.candidateEnablementFiles).Count
+    candidateApprovalFiles = @($result.candidateApprovalFiles).Count
+    candidateExecutionFiles = @($result.candidateExecutionFiles).Count
+    candidatePromotionFiles = @($result.candidatePromotionFiles).Count
 } | ConvertTo-Json -Depth 6
