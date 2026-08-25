@@ -271,7 +271,13 @@ h2 {
   resize: vertical;
 }
 
-.button-grid,
+.button-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .utility-row {
   display: flex;
   flex-wrap: wrap;
@@ -280,13 +286,25 @@ h2 {
 }
 
 .room-button {
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid rgba(218, 165, 32, 0.32);
   border-radius: 999px;
   padding: 12px 16px;
   background: rgba(218, 165, 32, 0.12);
   color: var(--text);
   cursor: pointer;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
   transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.button-grid .room-button {
+  width: 100%;
+  min-height: 48px;
 }
 
 .room-button:hover,
@@ -486,6 +504,7 @@ h2 {
 .node-card,
 .pair-card,
 .doctrine-grid article {
+  min-width: 0;
   min-height: 150px;
   padding: 18px;
   border: 1px solid rgba(218, 165, 32, 0.2);
@@ -493,6 +512,7 @@ h2 {
   background:
     linear-gradient(135deg, rgba(255, 215, 106, 0.08), transparent 42%),
     rgba(3, 7, 18, 0.58);
+  overflow-wrap: anywhere;
 }
 
 .subsystem-card.reported {
@@ -547,9 +567,11 @@ h2 {
 .node-card p,
 .pair-card p,
 .doctrine-grid p {
+  min-width: 0;
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .subsystem-meta {
@@ -560,12 +582,16 @@ h2 {
 }
 
 .subsystem-meta span {
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid rgba(113, 214, 255, 0.26);
   border-radius: 999px;
   padding: 6px 9px;
   color: var(--cyan);
   background: rgba(113, 214, 255, 0.08);
   font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .subsystem-file,
@@ -590,13 +616,17 @@ h2 {
 }
 
 .node-meta {
-  display: inline-flex;
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 14px;
   border: 1px solid rgba(114, 246, 166, 0.28);
   border-radius: 999px;
   padding: 6px 9px;
   color: var(--green);
   font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .pair-card {
@@ -625,16 +655,20 @@ h2 {
 }
 
 .pair-names span {
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid rgba(255, 215, 106, 0.24);
   border-radius: 999px;
   padding: 6px 9px;
   color: var(--cyan);
   background: rgba(255, 215, 106, 0.08);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .ledger-entry {
   display: grid;
-  grid-template-columns: minmax(130px, 0.3fr) 1fr minmax(180px, 0.35fr);
+  grid-template-columns: minmax(130px, 0.3fr) minmax(0, 1fr) minmax(180px, 0.35fr);
   gap: 16px;
   padding: 16px;
   border: 1px solid rgba(218, 165, 32, 0.2);
@@ -649,9 +683,11 @@ h2 {
 }
 
 .ledger-entry p {
+  min-width: 0;
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .hash-pill {
