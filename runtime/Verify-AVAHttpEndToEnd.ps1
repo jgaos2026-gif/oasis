@@ -2,7 +2,8 @@
 param(
     [string]$Root = $(if ($env:OASIS_ROOT) { $env:OASIS_ROOT } else { (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }),
     [string]$BaseUrl = 'http://127.0.0.1:7888',
-    [int]$StartupTimeoutSec = 30
+    [int]$StartupTimeoutSec = 30,
+    [switch]$StopStartedListener
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +37,24 @@ function Wait-Listener([int]$TimeoutSec) {
     return $false
 }
 
+function Invoke-CorsPreflight([string]$CorrelationId) {
+    $headers = @{
+        'Origin' = 'http://127.0.0.1:5173'
+        'Access-Control-Request-Method' = 'GET'
+        'Access-Control-Request-Headers' = 'x-ava-authorization,x-ava-correlation-id,x-oasis-ava-token'
+        'X-AVA-Correlation-ID' = $CorrelationId
+    }
+    $response = Invoke-WebRequest -Method Options -Uri "$BaseUrl/api/status" -Headers $headers -TimeoutSec 10
+    [pscustomobject]@{
+        statusCode = [int]$response.StatusCode
+        allowOrigin = [string]$response.Headers['Access-Control-Allow-Origin']
+        allowMethods = [string]$response.Headers['Access-Control-Allow-Methods']
+        allowHeaders = [string]$response.Headers['Access-Control-Allow-Headers']
+        exposedHeaders = [string]$response.Headers['Access-Control-Expose-Headers']
+        correlationId = [string]$response.Headers['X-AVA-Correlation-ID']
+    }
+}
+
 function Invoke-StatusRead([string]$CorrelationId) {
     $headers = @{
         'Accept' = 'application/json'
@@ -53,8 +72,26 @@ function Invoke-StatusRead([string]$CorrelationId) {
         headerCorrelationId = [string]$response.Headers['X-AVA-Correlation-ID']
         bodyCorrelationId = [string]$body.correlationId
         payloadSha256 = Get-Sha256Hex $response.Content
-        raw = $response.Content
     }
+}
+
+function Test-LedgerIntegrity([object[]]$Records) {
+    $failures = @()
+    $previous = 'GENESIS'
+    for ($i = 0; $i -lt $Records.Count; $i++) {
+        $record = $Records[$i]
+        $recordHash = [string]$record.recordHash
+        $copy = [ordered]@{}
+        foreach ($property in $record.PSObject.Properties) {
+            if ($property.Name -ne 'recordHash') { $copy[$property.Name] = $property.Value }
+        }
+        $canonical = $copy | ConvertTo-Json -Depth 12 -Compress
+        $computed = Get-Sha256Hex $canonical
+        if ($recordHash -cne $computed) { $failures += "record[$i] hash mismatch" }
+        if ([string]$record.previousHash -cne $previous) { $failures += "record[$i] previousHash mismatch" }
+        $previous = $recordHash
+    }
+    [pscustomobject]@{ valid=($failures.Count -eq 0); recordCount=$Records.Count; failures=$failures }
 }
 
 $listenerProcess = $null
@@ -65,22 +102,28 @@ try {
     if (-not (Test-TcpPort '127.0.0.1' 7888 500)) {
         $listenerScript = Join-Path $Root 'runtime\Start-OASISControlRoom.ps1'
         if (-not (Test-Path $listenerScript)) { throw "Listener script missing: $listenerScript" }
-        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+        $exe = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe' } elseif (Get-Command powershell.exe -ErrorAction SilentlyContinue) { 'powershell.exe' } else { throw 'No PowerShell host available to start OASIS.' }
         $listenerProcess = Start-Process -FilePath $exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$listenerScript) -PassThru -WindowStyle Hidden
         $startedByVerifier = $true
         if (-not (Wait-Listener $StartupTimeoutSec)) { throw "OASIS listener did not become reachable on 127.0.0.1:7888 within $StartupTimeoutSec seconds." }
     }
+
+    $preflightId = New-CorrelationId
+    $preflight = Invoke-CorsPreflight $preflightId
 
     $firstId = New-CorrelationId
     $secondId = New-CorrelationId
     $first = Invoke-StatusRead $firstId
     Start-Sleep -Milliseconds 150
     $second = Invoke-StatusRead $secondId
+    Start-Sleep -Milliseconds 150
+    $listenerStillLive = Test-TcpPort '127.0.0.1' 7888 500
 
     $bridgeLedger = Join-Path $Root 'ledger\bridge.jsonl'
     if (-not (Test-Path $bridgeLedger)) { throw "Bridge ledger not found after HTTP reads: $bridgeLedger" }
 
     $ledgerRecords = @(Get-Content $bridgeLedger | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+    $ledgerIntegrity = Test-LedgerIntegrity $ledgerRecords
     $firstIndex = -1
     $secondIndex = -1
     for ($i = 0; $i -lt $ledgerRecords.Count; $i++) {
@@ -91,14 +134,21 @@ try {
 
     $firstLedgerFound = $firstIndex -ge 0
     $secondLedgerFound = $secondIndex -ge 0
-    $firstChainLinked = $firstLedgerFound -and ($firstIndex -eq 0 -or $ledgerRecords[$firstIndex].previousHash -eq $ledgerRecords[$firstIndex - 1].recordHash)
-    $secondChainLinked = $secondLedgerFound -and ($secondIndex -eq 0 -or $ledgerRecords[$secondIndex].previousHash -eq $ledgerRecords[$secondIndex - 1].recordHash)
+    $preflightPassed = (
+        $preflight.statusCode -eq 204 -and
+        $preflight.allowOrigin -eq 'http://127.0.0.1:5173' -and
+        $preflight.allowMethods -match 'GET' -and
+        $preflight.allowHeaders -match 'X-AVA-Authorization' -and
+        $preflight.correlationId -eq $preflightId
+    )
 
     $checks = [ordered]@{
         configured = $true
-        live = ($first.statusCode -eq 200 -and $second.statusCode -eq 200)
+        live = ($listenerStillLive -and $first.statusCode -eq 200 -and $second.statusCode -eq 200)
         tested = $true
         verified = (
+            $preflightPassed -and
+            $listenerStillLive -and
             $first.statusCode -eq 200 -and
             $second.statusCode -eq 200 -and
             $first.requestCorrelationId -eq $first.headerCorrelationId -and
@@ -107,29 +157,27 @@ try {
             $second.requestCorrelationId -eq $second.bodyCorrelationId -and
             $first.requestCorrelationId -ne $second.requestCorrelationId -and
             $firstLedgerFound -and $secondLedgerFound -and
-            $firstChainLinked -and $secondChainLinked
+            $ledgerIntegrity.valid
         )
     }
 
     $report = [ordered]@{
-        schema = 1
+        schema = 2
         test = 'AVA -> OASIS read-only HTTP end-to-end'
         utc = [DateTime]::UtcNow.ToString('o')
         root = $Root
         baseUrl = $BaseUrl
         listenerStartedByVerifier = $startedByVerifier
-        authorization = [ordered]@{
-            scope = 'status:read'
-            tokenRequired = [bool]$env:OASIS_AVA_READ_TOKEN
-        }
-        first = $first | Select-Object statusCode,requestCorrelationId,headerCorrelationId,bodyCorrelationId,payloadSha256
-        second = $second | Select-Object statusCode,requestCorrelationId,headerCorrelationId,bodyCorrelationId,payloadSha256
+        listenerStillLive = $listenerStillLive
+        authorization = [ordered]@{ scope='status:read'; tokenRequired=[bool]$env:OASIS_AVA_READ_TOKEN }
+        corsPreflight = $preflight
+        first = $first
+        second = $second
         ledger = [ordered]@{
             path = $bridgeLedger
+            integrity = $ledgerIntegrity
             firstRecordFound = $firstLedgerFound
             secondRecordFound = $secondLedgerFound
-            firstChainLinked = $firstChainLinked
-            secondChainLinked = $secondChainLinked
             firstRecordHash = if ($firstLedgerFound) { $ledgerRecords[$firstIndex].recordHash } else { $null }
             secondRecordHash = if ($secondLedgerFound) { $ledgerRecords[$secondIndex].recordHash } else { $null }
             ledgerFileSha256 = (Get-FileHash $bridgeLedger -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -139,20 +187,20 @@ try {
 
     $stateDir = Split-Path -Parent $reportPath
     if (-not (Test-Path $stateDir)) { New-Item $stateDir -ItemType Directory -Force | Out-Null }
-    $report | ConvertTo-Json -Depth 10 | Set-Content $reportPath -Encoding utf8
-    $report | ConvertTo-Json -Depth 10
+    $report | ConvertTo-Json -Depth 14 | Set-Content $reportPath -Encoding utf8
+    $report | ConvertTo-Json -Depth 14
 
     if (-not $checks.verified) { exit 1 }
     exit 0
 }
 catch {
     $failure = [ordered]@{
-        schema = 1
+        schema = 2
         test = 'AVA -> OASIS read-only HTTP end-to-end'
         utc = [DateTime]::UtcNow.ToString('o')
         root = $Root
         baseUrl = $BaseUrl
-        checks = [ordered]@{ configured = $true; live = $false; tested = $true; verified = $false }
+        checks = [ordered]@{ configured=$true; live=$false; tested=$true; verified=$false }
         error = $_.Exception.Message
     }
     $stateDir = Split-Path -Parent $reportPath
@@ -162,7 +210,7 @@ catch {
     exit 1
 }
 finally {
-    if ($startedByVerifier -and $listenerProcess -and -not $listenerProcess.HasExited) {
+    if ($StopStartedListener -and $startedByVerifier -and $listenerProcess -and -not $listenerProcess.HasExited) {
         Stop-Process -Id $listenerProcess.Id -Force -ErrorAction SilentlyContinue
     }
 }
