@@ -28,16 +28,19 @@ $patterns = @(
     'HEARTBEAT TEST','PHOENIX TEST','RECOVERY TEST','VERIFY TEST','EXPORT PROOF','UPDATE SCAN',
     'ROOM_LAUNCH_REQUEST','ROOM_PROOF_REQUEST','WATCHDOG',
     'HUNTER','OBSERVE','WARRIOR','CONTAIN','GHOST','LINEAGE','REPAIR GOVERNED',
+    'REAL_FILE_CORRUPTION_AND_RECOVERY','ISOLATED_TESTBED','ISOLATED OASIS TESTBED COPY ONLY',
+    'live_system_corruption','pass_rate_percent','baseline_sha256','run_id','detect_ms','recovery_ms',
     'trust promotion','owner approval','authority','capability token','signed action','dual auth','dual-auth'
 )
 
 $result = [ordered]@{
-    schema = 3
+    schema = 4
     utc = [DateTime]::UtcNow.ToString('o')
     root = $IronlinkRoot
     exists = Test-Path $IronlinkRoot
     files = @()
     candidateControlDeckFiles = @()
+    candidateIsolatedRecoveryFiles = @()
     candidateApprovalFiles = @()
     candidateExecutionFiles = @()
     candidatePromotionFiles = @()
@@ -69,6 +72,9 @@ if (-not $result.exists) {
         if ($matchNames -contains 'HEARTBEAT TEST' -or $matchNames -contains 'PHOENIX TEST' -or $matchNames -contains 'RECOVERY TEST' -or $matchNames -contains 'VERIFY TEST' -or $matchNames -contains 'ROOM_LAUNCH_REQUEST' -or $matchNames -contains 'ROOM_PROOF_REQUEST') {
             $result.candidateControlDeckFiles += $obj
         }
+        if ($matchNames -contains 'REAL_FILE_CORRUPTION_AND_RECOVERY' -or $matchNames -contains 'ISOLATED_TESTBED' -or $matchNames -contains 'live_system_corruption' -or $matchNames -contains 'baseline_sha256') {
+            $result.candidateIsolatedRecoveryFiles += $obj
+        }
         if ($matchNames -contains 'APPROVE' -or $matchNames -contains 'APPROVAL' -or $matchNames -contains 'owner approval' -or $matchNames -contains 'authority' -or $matchNames -contains 'dual auth' -or $matchNames -contains 'dual-auth') {
             $result.candidateApprovalFiles += $obj
         }
@@ -92,6 +98,7 @@ $reportSha = Get-Sha256 $OutputPath
     reportSha256 = $reportSha
     filesMatched = @($result.files).Count
     candidateControlDeckFiles = @($result.candidateControlDeckFiles).Count
+    candidateIsolatedRecoveryFiles = @($result.candidateIsolatedRecoveryFiles).Count
     candidateApprovalFiles = @($result.candidateApprovalFiles).Count
     candidateExecutionFiles = @($result.candidateExecutionFiles).Count
     candidatePromotionFiles = @($result.candidatePromotionFiles).Count
