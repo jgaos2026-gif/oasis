@@ -10,6 +10,7 @@
     X3_CERTIFY_DATA: "Verify Validate Certify X3",
     OASIS_FINISH_PACKET: "OASIS finish packet",
     BRICK_ONE_CLIP: "Brick One clip",
+    BRICK_TWO_DATA_INTEGRITY: "Brick 2 data integrity",
     OASIS_UNITY_SYNC: "OASIS unity sync",
     OASIS_ROOM_SYNC: "OASIS room sync",
     OASIS_PRIME_SYNC: "OASIS Prime sync",
@@ -656,6 +657,8 @@
         "IRONLINK3 sovereign memory braid recorded local evidence strands without private content, credential capture, or default trust.",
       STITCH_BRICK_MEMORY_BRAID_RECORD:
         "Stitch Brick sovereign memory braid recorded local integrity and recovery strands without private content, credential capture, or default trust.",
+      BRICK_TWO_DATA_INTEGRITY:
+        "Brick 2 Data Integrity lease tiers prepared locally: download/USB lease packet, lead research plan, and consent-first call scripts ready for owner review with no automatic dialing, charge, or delivery.",
       X3_CERTIFY_DATA:
         "Data admission gate completed: VERIFY → VALIDATE → CERTIFY across three local proof passes before trust.",
       PHOENIX_TRIAD_RESET:

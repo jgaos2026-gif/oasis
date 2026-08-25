@@ -13,6 +13,76 @@ const BRICK_CATALOG = [
   { id: 'BRICK_WELLNESS_LOUNGE', name: 'Wellness Lounge', business: 'Wellness', color: '#d6a8f0', size: '14 x 14 m', capacity: '32 guests', rate: 210, description: 'Quiet reception, private rooms, and a guided reset garden.' },
   { id: 'BRICK_COMMAND_DECK', name: 'Command Deck', business: 'Operations', color: '#f5f1e8', size: '10 x 10 m', capacity: '12 operators', rate: 260, description: 'Live dashboards, incident lanes, and owner-gated operating controls.' },
 ];
+const BRICK2_BOUNDARY = 'LOCAL_BRICK2_DATA_INTEGRITY_OWNER_GATED_NO_AUTOMATIC_CALLS_PAYMENTS_OR_DELIVERY';
+const BRICK2_DATA_INTEGRITY_SYSTEM = {
+  id: 'BRICK2_DATA_INTEGRITY',
+  name: 'Brick 2 Data Integrity',
+  productLine: 'OASIS / Stitch Brick',
+  leaseModel: 'Tiered Stitch Brick leasing',
+  deliveryModel: 'Download or USB lease kit',
+  state: 'LOCAL_STITCH_BRICK_LEASE_TIERS_READY_FOR_OWNER_REVIEW',
+  boundary: BRICK2_BOUNDARY,
+  externalActionsEnabled: false,
+  automaticCallsEnabled: false,
+  automaticLeaseChargeEnabled: false,
+  automaticDeliveryEnabled: false,
+  webScanPerformed: false,
+  ownerGateRequired: true,
+  sameIdeasAsBrickOne: [
+    'Owner gate before external action',
+    'Verify, validate, certify before trust',
+    'Local proof packet before lease claim',
+    'No automatic payment, delivery, connector, or calling action',
+  ],
+  leaseTiers: [
+    {
+      id: 'BRICK2_TIER_1_SEED',
+      tier: 1,
+      name: 'Stitch Brick Seed Lease',
+      leaseTermOptions: ['30 days', '90 days'],
+      delivery: 'USB or local download folder',
+      customerFit: 'Small business that needs file inventory, backup proof, and tamper-evidence basics.',
+      includes: ['Integrity checklist', 'critical-folder map', 'hash manifest workflow', 'backup proof log', 'restore drill worksheet', 'owner approval ledger'],
+    },
+    {
+      id: 'BRICK2_TIER_2_PROOF_BRAID',
+      tier: 2,
+      name: 'Stitch Brick Proof Braid Lease',
+      leaseTermOptions: ['90 days', '6 months'],
+      delivery: 'Download lease packet or USB with owner-reviewed setup session',
+      customerFit: 'Business with customer records, invoices, contracts, creative files, or compliance evidence.',
+      includes: ['Data map', 'risk register', 'proof ledger template', 'staff handoff checklist', 'monthly verification report', 'A-to-B lease proof summary'],
+    },
+    {
+      id: 'BRICK2_TIER_3_OPERATIONS_GUARD',
+      tier: 3,
+      name: 'Stitch Brick Operations Guard Lease',
+      leaseTermOptions: ['6 months', '12 months'],
+      delivery: 'USB seed plus owner-approved support plan',
+      customerFit: 'Business preparing for expansion, audits, cyber insurance, AI workflows, or system migration.',
+      includes: ['Past-present-future needs scan', 'recovery readiness review', 'vendor access checklist', 'scripted owner decision log', 'monthly integrity review lane'],
+    },
+    {
+      id: 'BRICK2_TIER_4_ENTERPRISE_SPINE',
+      tier: 4,
+      name: 'Stitch Brick Enterprise Spine Lease',
+      leaseTermOptions: ['12 months', 'owner-scoped custom term'],
+      delivery: 'USB/download kit with owner-approved implementation plan',
+      customerFit: 'Multi-location or high-record-volume business that needs proof rooms, role boundaries, and repeated restore drills.',
+      includes: ['department data map', 'role and vendor access register', 'quarterly proof report', 'migration integrity checklist', 'incident evidence binder'],
+    },
+  ],
+  leaseBoundary: 'REQUEST_ONLY_OWNER_APPROVAL_REQUIRED_NO_AUTOMATIC_LEASE_CHARGE_DELIVERY_OR_CALLING',
+  dataIntegrityChecks: [
+    'File inventory and ownership map',
+    'SHA-256 hash manifest for critical folders',
+    'Backup age and restore-test evidence',
+    'Permission and shared-drive review',
+    'Vendor and cloud account access register',
+    'Incident, audit, and insurance evidence binder',
+  ],
+  leadDiscoveryInputs: ['state', 'county', 'town', 'zip', 'industry', 'businessName', 'publicUrls', 'onlineNotes'],
+};
 
 const DEFAULT_PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.join(__dirname, 'data');
@@ -121,6 +191,24 @@ const PROGRAM_INDEX = [
     name: 'OASIS VR Node Deck',
     path: 'vr.html',
     role: 'WebXR-capable immersive node view backed by the local OASIS API.',
+  },
+  {
+    id: 'BRICK2_DATA_INTEGRITY_PAGE',
+    name: 'Brick 2 Data Integrity',
+    path: 'brick2.html',
+    role: 'Local lead-prep and script room for the Brick 2 Data Integrity Stitch Brick lease tiers.',
+  },
+  {
+    id: 'BRICK2_BROWSER_JS',
+    name: 'Brick 2 Browser Runtime',
+    path: 'scripts/brick2.js',
+    role: 'Generates owner-gated local lead scans, USB/download packets, and call scripts.',
+  },
+  {
+    id: 'BRICK2_USB_BUILDER',
+    name: 'Brick 2 USB Kit Builder',
+    path: 'Build-Brick2UsbKit.ps1',
+    role: 'Builds a local download or USB-ready Brick 2 lease package without payment, delivery, or calling action.',
   },
   {
     id: 'BACKEND_API',
@@ -812,6 +900,218 @@ function createUnityStatus() {
   };
 }
 
+function cleanText(value, fallback = '', maxLength = 1800) {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+  return value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
+}
+
+function splitSourceNotes(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => cleanText(String(item), '', 280)).filter(Boolean).slice(0, 10);
+  }
+  return cleanText(value, '', 1600)
+    .split(/[,;\n]/)
+    .map((item) => cleanText(item, '', 280))
+    .filter(Boolean)
+    .slice(0, 10);
+}
+
+function compactLocation(payload) {
+  const parts = [
+    cleanText(payload.town, '', 80),
+    cleanText(payload.county, '', 80) ? `${cleanText(payload.county, '', 80)} County` : '',
+    cleanText(payload.state, '', 40),
+    cleanText(payload.zip, '', 20),
+  ].filter(Boolean);
+  return parts.join(', ') || 'target market';
+}
+
+function inferBrick2Needs(payload) {
+  const industry = cleanText(payload.industry, 'business', 80);
+  const combined = [
+    payload.industry,
+    payload.businessName,
+    payload.onlineNotes,
+    payload.pastNeeds,
+    payload.presentNeeds,
+    payload.futureNeeds,
+  ].map((value) => cleanText(value, '', 1800).toLowerCase()).join(' ');
+  const needs = [];
+
+  const addNeed = (id, label, reason) => {
+    if (!needs.some((need) => need.id === id)) {
+      needs.push({ id, label, reason });
+    }
+  };
+
+  if (/restaurant|retail|shop|store|salon|gym|wellness|clinic/.test(combined)) {
+    addNeed('CUSTOMER_RECORDS', 'Customer and appointment record integrity', `${industry} teams can lose revenue when customer records, schedules, or receipts cannot be proven current.`);
+  }
+  if (/invoice|payment|stripe|quickbooks|bookkeeping|account|tax|payroll/.test(combined)) {
+    addNeed('MONEY_RECORDS', 'Invoice, payment, and accounting proof', 'Financial records need dated, recoverable evidence before disputes, tax work, insurance review, or ownership handoff.');
+  }
+  if (/construction|contractor|manufacturing|warehouse|inventory|parts|equipment/.test(combined)) {
+    addNeed('OPERATIONS_FILES', 'Job, inventory, and operations file control', 'Operations files need a clear owner, version, and restore path before teams can rely on them.');
+  }
+  if (/health|legal|insurance|audit|compliance|hipaa|policy|claim|license/.test(combined)) {
+    addNeed('COMPLIANCE_BINDER', 'Compliance and audit evidence binder', 'Regulated or insurance-sensitive work needs proof that critical records are complete, dated, and recoverable.');
+  }
+  if (/move|growth|expand|new location|hiring|future|migration|software|ai|automation/.test(combined)) {
+    addNeed('EXPANSION_READINESS', 'Expansion and migration readiness', 'Growth makes weak file ownership, backup age, and vendor access problems show up faster.');
+  }
+  if (/review|complaint|lost|missing|ransom|breach|hack|down|delete|corrupt|crash/.test(combined)) {
+    addNeed('RECOVERY_PROOF', 'Recovery and tamper-evidence proof', 'Past loss, complaints, outages, or corruption signals justify a proof-first recovery plan.');
+  }
+
+  addNeed('BASELINE_HASH_PROOF', 'Critical file hash manifest', 'Brick 2 starts with a baseline so the business can prove what changed, when, and why.');
+  addNeed('RESTORE_DRILL', 'Backup and restore drill evidence', 'A backup is not trusted until a restore has been tested and logged.');
+  return needs.slice(0, 7);
+}
+
+function createBrick2ResearchPlan(payload) {
+  const state = cleanText(payload.state, 'STATE', 40);
+  const county = cleanText(payload.county, 'COUNTY', 80);
+  const town = cleanText(payload.town, 'TOWN', 80);
+  const zip = cleanText(payload.zip, 'ZIP', 20);
+  const industry = cleanText(payload.industry, 'businesses', 90);
+  const location = compactLocation(payload);
+  const publicUrls = splitSourceNotes(payload.publicUrls);
+
+  return {
+    location,
+    inputs: { state, county, town, zip, industry },
+    sourceNotes: publicUrls,
+    manualSourceChecklist: [
+      'Secretary of State business search',
+      'county clerk or assessor records',
+      'town and county chamber directories',
+      'business website and published service pages',
+      'public review themes and local news',
+      'job posts, expansion notices, vendor pages, and public insurance or compliance language',
+    ],
+    researchQueries: [
+      `${industry} in ${town} ${state} ${zip}`,
+      `${county} County ${state} ${industry} business directory`,
+      `${town} ${state} chamber of commerce ${industry}`,
+      `${zip} ${industry} data backup records compliance`,
+      `${town} ${industry} cyber insurance backup restore proof`,
+      `${county} County ${state} small business ransomware recovery files`,
+    ],
+    scanBoundary: 'Manual public research only. The local Brick 2 scan does not scrape websites or call businesses.',
+  };
+}
+
+function recommendBrick2Tier(needs, payload) {
+  const combined = [
+    payload.industry,
+    payload.onlineNotes,
+    payload.pastNeeds,
+    payload.presentNeeds,
+    payload.futureNeeds,
+  ].map((value) => cleanText(value, '', 1800).toLowerCase()).join(' ');
+  let tierId = 'BRICK2_TIER_1_SEED';
+  if (needs.length >= 4 || /invoice|payment|audit|insurance|migration|software/.test(combined)) {
+    tierId = 'BRICK2_TIER_2_PROOF_BRAID';
+  }
+  if (needs.length >= 5 || /expand|multi|location|vendor|compliance|ai|automation|ransom|breach|recover/.test(combined)) {
+    tierId = 'BRICK2_TIER_3_OPERATIONS_GUARD';
+  }
+  if (/enterprise|multiple locations|multi-location|department|franchise|chain|regulated|hipaa|legal/.test(combined)) {
+    tierId = 'BRICK2_TIER_4_ENTERPRISE_SPINE';
+  }
+  return BRICK2_DATA_INTEGRITY_SYSTEM.leaseTiers.find((tier) => tier.id === tierId) || BRICK2_DATA_INTEGRITY_SYSTEM.leaseTiers[0];
+}
+
+function createBrick2Scripts(payload, needs, researchPlan, recommendedTier) {
+  const businessName = cleanText(payload.businessName, 'your business', 120);
+  const contactRole = cleanText(payload.contactRole, 'owner or operations lead', 100);
+  const industry = cleanText(payload.industry, 'business', 90);
+  const location = researchPlan.location;
+  const strongestNeed = needs[0]?.label || 'data integrity proof';
+  const past = cleanText(payload.pastNeeds, 'records, backups, or file ownership may not have been checked recently', 320);
+  const present = cleanText(payload.presentNeeds, 'the business depends on customer, money, job, and vendor records today', 320);
+  const future = cleanText(payload.futureNeeds, 'growth, insurance, audits, or system changes will need stronger proof', 320);
+  const needLines = needs.slice(0, 4).map((need, index) => `${index + 1}. ${need.label}: ${need.reason}`);
+
+  return {
+    aToBPath: [
+      `A: ${businessName} has business records that must be trusted before decisions, claims, handoffs, or recovery.`,
+      `Bridge: Brick 2 leases a Stitch Brick tier that checks ownership, file integrity, backup age, restore proof, and evidence gaps with the same proof-first discipline as Brick One.`,
+      `B: ${businessName} gets the ${recommendedTier.name}, delivered by local download or USB, with a dated proof packet and owner-reviewed action list.`,
+    ],
+    humanCallScript: [
+      `Hi, is this the ${contactRole} for ${businessName}?`,
+      `I am calling about leasing the Brick 2 Data Integrity Stitch Brick for ${industry} businesses in ${location}.`,
+      `The reason I chose your business is this fit signal: ${strongestNeed}.`,
+      `Past signal: ${past}.`,
+      `Present signal: ${present}.`,
+      `Future signal: ${future}.`,
+      `The fit tier is ${recommendedTier.name}. It is a lease, not an automatic charge: download or USB delivery, proof packet, and owner-reviewed scope.`,
+      `The offer is simple: we lease the Stitch Brick tier that proves what files matter, what changed, whether backups restore, and what needs owner approval.`,
+      `Would it make sense to do a short integrity review and show you the proof packet before any lease starts?`,
+    ].join('\n'),
+    aiCallScript: [
+      `Disclosure first: This is an AI-assisted call prepared for JGA/OASIS Brick 2 Data Integrity. Continue only where consent, do-not-call review, and owner approval are complete.`,
+      `Opening: I am reaching out about a leased Stitch Brick Data Integrity tier for ${businessName}.`,
+      `Reason: Public or provided information suggests ${strongestNeed.toLowerCase()} may matter for your next step.`,
+      `Value: ${recommendedTier.name} creates a portable proof packet for critical files, backups, restore drills, access review, and future readiness.`,
+      `Question: Who handles records, backups, and recovery proof for ${businessName}?`,
+      `Next step: Offer a human follow-up and never collect payment, credentials, private files, or sensitive data on this call. Lease charge and delivery require owner approval.`,
+    ].join('\n'),
+    needBrief: needLines,
+    leasePitch: `${recommendedTier.name}: ${recommendedTier.customerFit}`,
+  };
+}
+
+function createBrick2Scan(payload) {
+  const normalized = {
+    businessName: cleanText(payload.businessName, 'Target Business', 120),
+    contactRole: cleanText(payload.contactRole, 'owner or operations lead', 100),
+    industry: cleanText(payload.industry, 'business', 90),
+    state: cleanText(payload.state, '', 40),
+    county: cleanText(payload.county, '', 80),
+    town: cleanText(payload.town, '', 80),
+    zip: cleanText(payload.zip, '', 20),
+    publicUrls: splitSourceNotes(payload.publicUrls),
+    onlineNotes: cleanText(payload.onlineNotes, '', 1400),
+    pastNeeds: cleanText(payload.pastNeeds, '', 700),
+    presentNeeds: cleanText(payload.presentNeeds, '', 700),
+    futureNeeds: cleanText(payload.futureNeeds, '', 700),
+  };
+  const researchPlan = createBrick2ResearchPlan(normalized);
+  const needs = inferBrick2Needs(normalized);
+  const recommendedTier = recommendBrick2Tier(needs, normalized);
+  const scripts = createBrick2Scripts(normalized, needs, researchPlan, recommendedTier);
+  const createdAt = new Date().toISOString();
+
+  return {
+    id: `BRICK2-SCAN-${createdAt.replace(/[-:.TZ]/g, '').slice(0, 14)}`,
+    createdAt,
+    systemId: BRICK2_DATA_INTEGRITY_SYSTEM.id,
+    state: 'LOCAL_SCAN_READY_FOR_OWNER_REVIEW',
+    boundary: BRICK2_BOUNDARY,
+    externalActionsEnabled: false,
+    automaticCallsEnabled: false,
+    automaticDialingEnabled: false,
+    automaticLeaseChargeEnabled: false,
+    automaticDeliveryEnabled: false,
+    webScanPerformed: false,
+    ownerGateRequired: true,
+    normalized,
+    researchPlan,
+    needs,
+    recommendedTier,
+    scripts,
+    downloadPacket: {
+      filename: `BRICK2_DATA_INTEGRITY_${normalized.businessName.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'LEAD'}.json`,
+      usbFolder: 'BRICK2_DATA_INTEGRITY_USB_KIT',
+      includeSystem: ['brick2.html', 'scripts/brick2.js', 'styles/brick2.css', 'docs/BRICK2_DATA_INTEGRITY_LEASE_KIT.md', 'Build-Brick2UsbKit.ps1'],
+    },
+  };
+}
+
 function createAdmission(action, details) {
   const subject = canonicalString({
     roomVersion: 'JGAOS2026-GIF-ONE-ROOM-V1',
@@ -1067,6 +1367,12 @@ function createServer(options = {}) {
       return;
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/brick2-data-integrity') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(BRICK2_DATA_INTEGRITY_SYSTEM));
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/vr-manifest') {
       const origin = `http://${req.headers.host || '127.0.0.1:3000'}`;
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -1081,6 +1387,28 @@ function createServer(options = {}) {
         connectionRule: 'Open the worldUrl in the headset browser or an app-connected WebXR shell.',
         securityBoundary: 'LOCAL_OWNER_GATED_NO_EXTERNAL_ACTIONS',
       }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/brick2-scan') {
+      let body = '';
+      req.on('data', (chunk) => { body += chunk; });
+      req.on('end', () => {
+        try {
+          const payload = body ? JSON.parse(body) : {};
+          const hasLocation = ['state', 'county', 'town', 'zip'].some((field) => cleanText(payload[field], '', 90));
+          if (!hasLocation || !cleanText(payload.businessName, '', 120)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'businessName and at least one state/county/town/zip field are required' }));
+            return;
+          }
+          res.writeHead(201, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(createBrick2Scan(payload)));
+        } catch (_error) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'invalid Brick 2 scan request' }));
+        }
+      });
       return;
     }
 

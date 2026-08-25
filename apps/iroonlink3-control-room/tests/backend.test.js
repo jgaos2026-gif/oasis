@@ -141,10 +141,14 @@ test('program index endpoint reports local pages and programs', async () => {
     assert.ok(ids.includes('CONTROL_ROOM_PAGE'));
     assert.ok(ids.includes('BACKEND_API'));
     assert.ok(ids.includes('VR_FRONTEND'));
+    assert.ok(ids.includes('BRICK2_DATA_INTEGRITY_PAGE'));
+    assert.ok(ids.includes('BRICK2_BROWSER_JS'));
+    assert.ok(ids.includes('BRICK2_USB_BUILDER'));
     assert.ok(ids.includes('WATCHDOG_PROGRAM'));
     assert.ok(ids.includes('PROTECTION_NODE_PROGRAM'));
     assert.ok(payload.programs.find((program) => program.id === 'CONTROL_ROOM_PAGE').exists);
     assert.ok(payload.programs.find((program) => program.id === 'BACKEND_API').exists);
+    assert.ok(payload.programs.find((program) => program.id === 'BRICK2_DATA_INTEGRITY_PAGE').exists);
   } finally {
     await closeServer(server);
   }
@@ -171,6 +175,67 @@ test('brick catalog lists rentable modular business spaces', async () => {
     assert.ok(payload.catalog.length >= 4);
     assert.ok(payload.catalog.some((brick) => brick.business === 'Retail'));
     assert.match(payload.rentalBoundary, /REQUEST_ONLY/);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('Brick 2 data integrity endpoint exposes owner-gated lease tiers', async () => {
+  const server = createTestServer();
+  try {
+    const response = await server.request('/api/brick2-data-integrity');
+    assert.equal(response.statusCode, 200);
+    const payload = JSON.parse(response.body);
+    assert.equal(payload.id, 'BRICK2_DATA_INTEGRITY');
+    assert.equal(payload.leaseModel, 'Tiered Stitch Brick leasing');
+    assert.ok(payload.leaseTiers.length >= 4);
+    assert.equal(payload.externalActionsEnabled, false);
+    assert.equal(payload.automaticCallsEnabled, false);
+    assert.equal(payload.automaticLeaseChargeEnabled, false);
+    assert.equal(payload.automaticDeliveryEnabled, false);
+    assert.match(payload.leaseBoundary, /NO_AUTOMATIC_LEASE_CHARGE/);
+    assert.ok(payload.sameIdeasAsBrickOne.some((item) => /Verify, validate, certify/i.test(item)));
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('Brick 2 scan creates a local lease-tier plan and call scripts', async () => {
+  const server = createTestServer();
+  try {
+    const invalid = await server.request('/api/brick2-scan', {
+      method: 'POST',
+      body: JSON.stringify({ town: 'Grand Rapids' }),
+    });
+    assert.equal(invalid.statusCode, 400);
+
+    const response = await server.request('/api/brick2-scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        businessName: 'Arenz Test Shop',
+        contactRole: 'owner',
+        industry: 'retail invoices and customer records',
+        state: 'MI',
+        county: 'Kent',
+        town: 'Grand Rapids',
+        zip: '49503',
+        onlineNotes: 'public website mentions invoices, online orders, expansion, and backup concerns',
+        pastNeeds: 'old files were missing during a software move',
+        presentNeeds: 'customer records and invoices need proof',
+        futureNeeds: 'expanding to a second location with AI automation',
+      }),
+    });
+    assert.equal(response.statusCode, 201);
+    const payload = JSON.parse(response.body);
+    assert.equal(payload.systemId, 'BRICK2_DATA_INTEGRITY');
+    assert.equal(payload.externalActionsEnabled, false);
+    assert.equal(payload.automaticCallsEnabled, false);
+    assert.equal(payload.automaticLeaseChargeEnabled, false);
+    assert.equal(payload.webScanPerformed, false);
+    assert.match(payload.recommendedTier.name, /Lease/);
+    assert.ok(payload.researchPlan.researchQueries.some((query) => query.includes('Grand Rapids')));
+    assert.match(payload.scripts.humanCallScript, /leasing the Brick 2 Data Integrity Stitch Brick/);
+    assert.match(payload.scripts.aiCallScript, /never collect payment/);
   } finally {
     await closeServer(server);
   }
