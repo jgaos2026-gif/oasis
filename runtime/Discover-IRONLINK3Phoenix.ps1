@@ -12,54 +12,32 @@ function Get-Sha256([string]$Path) {
 }
 
 function Get-TextMatches([string]$Path,[string[]]$Patterns) {
-    try {
-        $text = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop
-    } catch { return @() }
+    try { $text = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop } catch { return @() }
     $hits = @()
     foreach ($pattern in $Patterns) {
-        if ($text -match $pattern) {
-            $hits += [pscustomobject]@{ pattern = $pattern; matched = $true }
-        }
+        if ($text -match $pattern) { $hits += [pscustomobject]@{ pattern = $pattern; matched = $true } }
     }
     return $hits
 }
 
 $patterns = @(
-    'Realtime Phoenix \+ Trio Fabric',
-    'Live Repair',
-    'Trust Promotion',
-    'VERIFY_FAULT_AND_PREPARE_QUARANTINE_REQUEST',
-    'FREEZE_TRUST_PROMOTION',
-    'PHOENIX_TRIO',
-    'EVENT_HUB',
-    'ACTION_REQUEST',
-    'proposal only',
-    'APPROVE',
-    'APPROVAL',
-    'EXECUTE',
-    'EXECUTOR',
-    'QUARANTINE',
-    'REPAIR',
-    'ROLLBACK',
-    'REJOIN',
-    'CERTIFY',
-    'CERTIFICATION',
-    'RECOVERY',
-    'trust promotion',
-    'owner approval',
-    'authority',
-    'capability token',
-    'signed action',
-    'dual auth',
-    'dual-auth'
+    'Realtime Phoenix \+ Trio Fabric','Live Repair','Trust Promotion',
+    'VERIFY_FAULT_AND_PREPARE_QUARANTINE_REQUEST','FREEZE_TRUST_PROMOTION',
+    'PHOENIX_TRIO','EVENT_HUB','ACTION_REQUEST','proposal only',
+    'APPROVE','APPROVAL','EXECUTE','EXECUTOR','QUARANTINE','REPAIR','ROLLBACK','REJOIN','CERTIFY','CERTIFICATION','RECOVERY',
+    'HEARTBEAT TEST','PHOENIX TEST','RECOVERY TEST','VERIFY TEST','EXPORT PROOF','UPDATE SCAN',
+    'ROOM_LAUNCH_REQUEST','ROOM_PROOF_REQUEST','WATCHDOG',
+    'HUNTER','OBSERVE','WARRIOR','CONTAIN','GHOST','LINEAGE','REPAIR GOVERNED',
+    'trust promotion','owner approval','authority','capability token','signed action','dual auth','dual-auth'
 )
 
 $result = [ordered]@{
-    schema = 2
+    schema = 3
     utc = [DateTime]::UtcNow.ToString('o')
     root = $IronlinkRoot
     exists = Test-Path $IronlinkRoot
     files = @()
+    candidateControlDeckFiles = @()
     candidateApprovalFiles = @()
     candidateExecutionFiles = @()
     candidatePromotionFiles = @()
@@ -74,28 +52,31 @@ if (-not $result.exists) {
 
     foreach ($file in $files) {
         $matches = @(Get-TextMatches $file.FullName $patterns)
-        if ($matches.Count -gt 0) {
-            $entry = [ordered]@{
-                path = $file.FullName
-                relativePath = $file.FullName.Substring($IronlinkRoot.Length).TrimStart('\\')
-                length = $file.Length
-                lastWriteUtc = $file.LastWriteTimeUtc.ToString('o')
-                sha256 = Get-Sha256 $file.FullName
-                matches = $matches
-            }
-            $obj = [pscustomobject]$entry
-            $result.files += $obj
+        if ($matches.Count -eq 0) { continue }
 
-            $matchNames = @($matches | ForEach-Object { $_.pattern })
-            if ($matchNames -contains 'APPROVE' -or $matchNames -contains 'APPROVAL' -or $matchNames -contains 'owner approval' -or $matchNames -contains 'authority' -or $matchNames -contains 'dual auth' -or $matchNames -contains 'dual-auth') {
-                $result.candidateApprovalFiles += $obj
-            }
-            if ($matchNames -contains 'EXECUTE' -or $matchNames -contains 'EXECUTOR' -or $matchNames -contains 'REPAIR' -or $matchNames -contains 'ROLLBACK' -or $matchNames -contains 'REJOIN' -or $matchNames -contains 'QUARANTINE') {
-                $result.candidateExecutionFiles += $obj
-            }
-            if ($matchNames -contains 'Trust Promotion' -or $matchNames -contains 'FREEZE_TRUST_PROMOTION' -or $matchNames -contains 'CERTIFY' -or $matchNames -contains 'CERTIFICATION') {
-                $result.candidatePromotionFiles += $obj
-            }
+        $entry = [ordered]@{
+            path = $file.FullName
+            relativePath = $file.FullName.Substring($IronlinkRoot.Length).TrimStart('\\')
+            length = $file.Length
+            lastWriteUtc = $file.LastWriteTimeUtc.ToString('o')
+            sha256 = Get-Sha256 $file.FullName
+            matches = $matches
+        }
+        $obj = [pscustomobject]$entry
+        $result.files += $obj
+        $matchNames = @($matches | ForEach-Object { $_.pattern })
+
+        if ($matchNames -contains 'HEARTBEAT TEST' -or $matchNames -contains 'PHOENIX TEST' -or $matchNames -contains 'RECOVERY TEST' -or $matchNames -contains 'VERIFY TEST' -or $matchNames -contains 'ROOM_LAUNCH_REQUEST' -or $matchNames -contains 'ROOM_PROOF_REQUEST') {
+            $result.candidateControlDeckFiles += $obj
+        }
+        if ($matchNames -contains 'APPROVE' -or $matchNames -contains 'APPROVAL' -or $matchNames -contains 'owner approval' -or $matchNames -contains 'authority' -or $matchNames -contains 'dual auth' -or $matchNames -contains 'dual-auth') {
+            $result.candidateApprovalFiles += $obj
+        }
+        if ($matchNames -contains 'EXECUTE' -or $matchNames -contains 'EXECUTOR' -or $matchNames -contains 'REPAIR' -or $matchNames -contains 'ROLLBACK' -or $matchNames -contains 'REJOIN' -or $matchNames -contains 'QUARANTINE' -or $matchNames -contains 'REPAIR GOVERNED') {
+            $result.candidateExecutionFiles += $obj
+        }
+        if ($matchNames -contains 'Trust Promotion' -or $matchNames -contains 'FREEZE_TRUST_PROMOTION' -or $matchNames -contains 'CERTIFY' -or $matchNames -contains 'CERTIFICATION') {
+            $result.candidatePromotionFiles += $obj
         }
     }
 }
@@ -110,6 +91,7 @@ $reportSha = Get-Sha256 $OutputPath
     report = $OutputPath
     reportSha256 = $reportSha
     filesMatched = @($result.files).Count
+    candidateControlDeckFiles = @($result.candidateControlDeckFiles).Count
     candidateApprovalFiles = @($result.candidateApprovalFiles).Count
     candidateExecutionFiles = @($result.candidateExecutionFiles).Count
     candidatePromotionFiles = @($result.candidatePromotionFiles).Count
