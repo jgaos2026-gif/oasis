@@ -2,16 +2,33 @@ desktop-app/node_modules/
 desktop-app/dist/
 desktop-app/.setup-stage/
 desktop-app/.git/
+node_modules/
+apps/*/.next/
+packages/*/dist/
+*.tsbuildinfo
 
 .env.supabase
 .env.local
 
 *.log
 *.tmp
+*.pyc
 Thumbs.db
+desktop.ini
 
 supabase/.temp/
 supabase/.branches/
+
+.codex_tmp/
+.pytest_cache/
+__pycache__/
+archives/
+output/
+data/ledger.json
+data/ledger.json.lock
+data/test-ledger.json
+data/test-ledger.json.lock
+data/uap_reverse_engineering_status.json
 
 seed-test/
 seed-test-deploy/
