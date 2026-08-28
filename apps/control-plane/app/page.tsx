@@ -2,6 +2,8 @@
 
 import { FormEvent, useMemo, useState } from "react";
 
+import { parseLaunchEvent, type LaunchEvent } from "../lib/launch-stream";
+
 type CampaignResponse = {
   campaign: {
     concept: string;
@@ -11,12 +13,6 @@ type CampaignResponse = {
   };
   images: { prompt: string; imageDataUrl: string | null }[];
 };
-
-type LaunchEvent =
-  | { type: "tool_progress"; tool: string; message: string }
-  | { type: "model_text_delta"; delta: string }
-  | { type: "final_output"; output: string }
-  | { type: "error"; error: string };
 
 const initialCampaign = {
   brief: "",
@@ -46,7 +42,7 @@ export default function ControlPlane() {
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [launchText, setLaunchText] = useState("");
   const [launchFinal, setLaunchFinal] = useState("");
-  const [launchEvents, setLaunchEvents] = useState<string[]>([]);
+  const [launchEvents, setLaunchEvents] = useState<{ id: number; text: string }[]>([]);
 
   const launchOutput = useMemo(() => launchFinal || launchText, [launchFinal, launchText]);
 
@@ -99,9 +95,37 @@ export default function ControlPlane() {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      const applyLaunchEvent = (line: string) => {
+        const parsed: LaunchEvent | null = parseLaunchEvent(line);
+        if (!parsed) return;
+
+        if (parsed.type === "tool_progress") {
+          setLaunchEvents((prev) => [
+            ...prev,
+            { id: (prev.at(-1)?.id ?? -1) + 1, text: `${parsed.tool}: ${parsed.message}` }
+          ]);
+        }
+
+        if (parsed.type === "model_text_delta") {
+          setLaunchText((prev) => prev + parsed.delta);
+        }
+
+        if (parsed.type === "final_output") {
+          setLaunchFinal(parsed.output);
+        }
+
+        if (parsed.type === "error") {
+          setLaunchError(parsed.error);
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim()) applyLaunchEvent(buffer);
+          break;
+        }
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
@@ -109,23 +133,7 @@ export default function ControlPlane() {
 
         for (const line of lines) {
           if (!line.trim()) continue;
-          const parsed = JSON.parse(line) as LaunchEvent;
-
-          if (parsed.type === "tool_progress") {
-            setLaunchEvents((prev) => [...prev, `${parsed.tool}: ${parsed.message}`]);
-          }
-
-          if (parsed.type === "model_text_delta") {
-            setLaunchText((prev) => prev + parsed.delta);
-          }
-
-          if (parsed.type === "final_output") {
-            setLaunchFinal(parsed.output);
-          }
-
-          if (parsed.type === "error") {
-            setLaunchError(parsed.error);
-          }
+          applyLaunchEvent(line);
         }
       }
     } catch (error) {
@@ -149,11 +157,11 @@ export default function ControlPlane() {
         <article className="card">
           <h2>Campaign concept studio</h2>
           <form onSubmit={submitCampaign} className="form">
-            <textarea placeholder="Campaign brief" value={campaignForm.brief} onChange={(event) => setCampaignForm((prev) => ({ ...prev, brief: event.target.value }))} required />
-            <input placeholder="Target audience" value={campaignForm.audience} onChange={(event) => setCampaignForm((prev) => ({ ...prev, audience: event.target.value }))} required />
-            <input placeholder="Product details" value={campaignForm.productDetails} onChange={(event) => setCampaignForm((prev) => ({ ...prev, productDetails: event.target.value }))} required />
-            <input placeholder="Tone" value={campaignForm.tone} onChange={(event) => setCampaignForm((prev) => ({ ...prev, tone: event.target.value }))} required />
-            <input placeholder="Desired channels" value={campaignForm.channels} onChange={(event) => setCampaignForm((prev) => ({ ...prev, channels: event.target.value }))} required />
+            <label><span>Campaign brief</span><textarea placeholder="Campaign brief" value={campaignForm.brief} onChange={(event) => setCampaignForm((prev) => ({ ...prev, brief: event.target.value }))} required /></label>
+            <label><span>Target audience</span><input placeholder="Target audience" value={campaignForm.audience} onChange={(event) => setCampaignForm((prev) => ({ ...prev, audience: event.target.value }))} required /></label>
+            <label><span>Product details</span><input placeholder="Product details" value={campaignForm.productDetails} onChange={(event) => setCampaignForm((prev) => ({ ...prev, productDetails: event.target.value }))} required /></label>
+            <label><span>Tone</span><input placeholder="Tone" value={campaignForm.tone} onChange={(event) => setCampaignForm((prev) => ({ ...prev, tone: event.target.value }))} required /></label>
+            <label><span>Desired channels</span><input placeholder="Desired channels" value={campaignForm.channels} onChange={(event) => setCampaignForm((prev) => ({ ...prev, channels: event.target.value }))} required /></label>
             <button type="submit" disabled={campaignLoading}>{campaignLoading ? "Generating..." : "Generate campaign"}</button>
           </form>
 
@@ -167,8 +175,8 @@ export default function ControlPlane() {
 
               <h3>Copy variants</h3>
               <ol>
-                {campaignResult.campaign.variants.map((variant) => (
-                  <li key={variant.headline}>
+                {campaignResult.campaign.variants.map((variant, index) => (
+                  <li key={`${index}-${variant.headline}`}>
                     <strong>{variant.headline}</strong>
                     <p>{variant.body}</p>
                   </li>
@@ -177,15 +185,15 @@ export default function ControlPlane() {
 
               <h3>Launch checklist</h3>
               <ul>
-                {campaignResult.campaign.checklist.map((item) => (
-                  <li key={item}>{item}</li>
+                {campaignResult.campaign.checklist.map((item, index) => (
+                  <li key={`${index}-${item}`}>{item}</li>
                 ))}
               </ul>
 
               <h3>Image directions</h3>
               <div className="images">
-                {campaignResult.images.map((image) => (
-                  <figure key={image.prompt}>
+                {campaignResult.images.map((image, index) => (
+                  <figure key={`${index}-${image.prompt}`}>
                     <figcaption>{image.prompt}</figcaption>
                     {image.imageDataUrl ? <img src={image.imageDataUrl} alt={image.prompt} /> : <p className="empty">Image unavailable.</p>}
                   </figure>
@@ -198,12 +206,12 @@ export default function ControlPlane() {
         <article className="card">
           <h2>Launch Desk agent</h2>
           <form onSubmit={submitLaunch} className="form">
-            <textarea placeholder="Product brief" value={launchForm.productBrief} onChange={(event) => setLaunchForm((prev) => ({ ...prev, productBrief: event.target.value }))} required />
-            <input placeholder="Audience" value={launchForm.audience} onChange={(event) => setLaunchForm((prev) => ({ ...prev, audience: event.target.value }))} required />
-            <input type="date" value={launchForm.launchDate} onChange={(event) => setLaunchForm((prev) => ({ ...prev, launchDate: event.target.value }))} required />
-            <textarea placeholder="Constraints" value={launchForm.constraints} onChange={(event) => setLaunchForm((prev) => ({ ...prev, constraints: event.target.value }))} />
-            <textarea placeholder="Available assets" value={launchForm.assets} onChange={(event) => setLaunchForm((prev) => ({ ...prev, assets: event.target.value }))} />
-            <input placeholder="Tone" value={launchForm.tone} onChange={(event) => setLaunchForm((prev) => ({ ...prev, tone: event.target.value }))} />
+            <label><span>Product brief</span><textarea placeholder="Product brief" value={launchForm.productBrief} onChange={(event) => setLaunchForm((prev) => ({ ...prev, productBrief: event.target.value }))} required /></label>
+            <label><span>Audience</span><input placeholder="Audience" value={launchForm.audience} onChange={(event) => setLaunchForm((prev) => ({ ...prev, audience: event.target.value }))} required /></label>
+            <label><span>Launch date</span><input type="date" value={launchForm.launchDate} onChange={(event) => setLaunchForm((prev) => ({ ...prev, launchDate: event.target.value }))} required /></label>
+            <label><span>Constraints</span><textarea placeholder="Constraints" value={launchForm.constraints} onChange={(event) => setLaunchForm((prev) => ({ ...prev, constraints: event.target.value }))} /></label>
+            <label><span>Available assets</span><textarea placeholder="Available assets" value={launchForm.assets} onChange={(event) => setLaunchForm((prev) => ({ ...prev, assets: event.target.value }))} /></label>
+            <label><span>Tone</span><input placeholder="Tone" value={launchForm.tone} onChange={(event) => setLaunchForm((prev) => ({ ...prev, tone: event.target.value }))} /></label>
             <button type="submit" disabled={launchLoading}>{launchLoading ? "Planning..." : "Generate launch plan"}</button>
           </form>
 
@@ -215,7 +223,7 @@ export default function ControlPlane() {
               <h3>Progress events</h3>
               <ul>
                 {launchEvents.map((entry) => (
-                  <li key={entry}>{entry}</li>
+                  <li key={entry.id}>{entry.text}</li>
                 ))}
               </ul>
             </div>

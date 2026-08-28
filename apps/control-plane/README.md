@@ -23,6 +23,8 @@ OPENAI_IMAGE_MODEL=gpt-image-1
 
 ## Install + run
 
+Node.js 22 or newer is required.
+
 From repo root:
 
 ```bash

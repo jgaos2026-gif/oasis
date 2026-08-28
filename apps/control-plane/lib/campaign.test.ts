@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractJsonObject, normalizeCampaignResult } from "./campaign";
+import { extractJsonObject, generateCampaignImages, normalizeCampaignResult } from "./campaign";
 
 describe("campaign helpers", () => {
   it("extracts a JSON object from surrounding text", () => {
@@ -24,5 +24,17 @@ describe("campaign helpers", () => {
     expect(result.concept).toBe("Bold idea");
     expect(result.variants).toHaveLength(3);
     expect(result.imagePrompts).toHaveLength(3);
+  });
+
+  it("preserves image entries when individual generations fail", async () => {
+    const images = await generateCampaignImages(["works", "fails"], async (prompt) => {
+      if (prompt === "fails") throw new Error("image service unavailable");
+      return "data:image/png;base64,image";
+    });
+
+    expect(images).toEqual([
+      { prompt: "works", imageDataUrl: "data:image/png;base64,image" },
+      { prompt: "fails", imageDataUrl: null }
+    ]);
   });
 });

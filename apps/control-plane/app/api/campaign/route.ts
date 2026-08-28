@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { extractJsonObject, normalizeCampaignResult } from "../../../lib/campaign";
+import { extractJsonObject, generateCampaignImages, normalizeCampaignResult } from "../../../lib/campaign";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, getOpenAIClient } from "../../../lib/openai";
 
 export const runtime = "nodejs";
@@ -48,23 +48,16 @@ export async function POST(request: Request) {
     const parsed = JSON.parse(extractJsonObject(raw));
     const campaign = normalizeCampaignResult(parsed);
 
-    const imagePrompts = campaign.imagePrompts.slice(0, 3);
-    const imageResults = await Promise.all(
-      imagePrompts.map(async (prompt) => {
-        const image = await client.images.generate({
-          model: DEFAULT_IMAGE_MODEL,
-          prompt,
-          size: "1024x1024"
-        });
+    const imageResults = await generateCampaignImages(campaign.imagePrompts, async (prompt) => {
+      const image = await client.images.generate({
+        model: DEFAULT_IMAGE_MODEL,
+        prompt,
+        size: "1024x1024"
+      });
 
-        const b64 = image.data?.[0]?.b64_json;
-        if (!b64) {
-          return { prompt, imageDataUrl: null };
-        }
-
-        return { prompt, imageDataUrl: `data:image/png;base64,${b64}` };
-      })
-    );
+      const b64 = image.data?.[0]?.b64_json;
+      return b64 ? `data:image/png;base64,${b64}` : null;
+    });
 
     return NextResponse.json({
       campaign,

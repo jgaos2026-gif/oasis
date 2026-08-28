@@ -1,6 +1,8 @@
 import { Agent, run, tool } from "@openai/agents";
 import { z } from "zod";
 
+import { getLaunchReadinessStatus } from "./launch-readiness";
+
 const taskTool = tool({
   name: "extract_tasks",
   description: "Extract launch tasks grouped by workstream from a rough brief.",
@@ -41,7 +43,7 @@ const readinessTool = tool({
     const hasAssets = assets.trim().length > 0;
     const hasConstraints = constraints.trim().length > 0;
     return JSON.stringify({
-      status: hasAssets && hasConstraints ? "At risk" : "Needs input",
+      status: getLaunchReadinessStatus(assets, constraints),
       launchDate,
       checks: [
         { name: "Release train aligned", result: "Needs confirmation" },

@@ -10,6 +10,11 @@ export type CampaignResult = {
   imagePrompts: string[];
 };
 
+export type CampaignImage = {
+  prompt: string;
+  imageDataUrl: string | null;
+};
+
 export function extractJsonObject(text: string): string {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -60,4 +65,19 @@ export function normalizeCampaignResult(input: unknown): CampaignResult {
     checklist: toStringArray(source.checklist, 12),
     imagePrompts: toStringArray(source.imagePrompts, 3)
   };
+}
+
+export async function generateCampaignImages(
+  prompts: string[],
+  generateImage: (prompt: string) => Promise<string | null>
+): Promise<CampaignImage[]> {
+  return Promise.all(
+    prompts.slice(0, 3).map(async (prompt) => {
+      try {
+        return { prompt, imageDataUrl: await generateImage(prompt) };
+      } catch {
+        return { prompt, imageDataUrl: null };
+      }
+    })
+  );
 }
