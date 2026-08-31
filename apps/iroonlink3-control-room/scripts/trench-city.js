@@ -29,3 +29,77 @@
   addEventListener('gamepadconnected',e=>controllerState.textContent=`${e.gamepad.id} connected`);
   resize();requestAnimationFrame(loop);
 })();
+
+(function(){
+  'use strict';
+  const memoryKey='trench-city-save-v1';
+  const startMenu=document.getElementById('startMenu');
+  const form=document.getElementById('characterForm');
+  const dialogue=document.getElementById('dialogue');
+  const npcLine=document.getElementById('npcLine');
+  const npcName=document.getElementById('npcName');
+  const mission=document.getElementById('mission');
+  let choiceLocked=false;
+  const worldState={
+    player:null,
+    wallet:{cash:1000,bank:1000},
+    reputation:0,
+    npcs:{
+      marcus:{name:'Marcus',job:'Mechanic',home:'Little Village',routine:'work-play-family',affinity:0,trust:0,memories:[],lastChoice:null}
+    }
+  };
+  function readChoice(id){return document.getElementById(id).value}
+  function save(){localStorage.setItem(memoryKey,JSON.stringify(worldState))}
+  function remember(npc,event){npc.memories.push({event,year:Number(document.getElementById('era').value),at:new Date().toISOString()});npc.memories=npc.memories.slice(-30);save()}
+  function abcXyzThink(npc,choice){
+    const ABC={affect:npc.affinity,belief:npc.trust,context:npc.memories.length};
+    const XYZ={choice,consequence:choice==='positive'?1:-1,future:npc.affinity+(choice==='positive'?2:-2)};
+    return {ABC,XYZ,decision:XYZ.future>=0?'OPEN_PATH':'CLOSE_PATH'};
+  }
+  function openDialogue(){
+    const npc=worldState.npcs.marcus;
+    npcName.textContent=npc.name.toUpperCase()+' · '+npc.job.toUpperCase();
+    npcLine.textContent=npc.memories.length
+      ? `I remember you. Last time you went ${npc.lastChoice}. What do you want now?`
+      :'Hey, you new around here? You need directions or are you looking for work?';
+    dialogue.hidden=false;choiceLocked=false;
+  }
+  function choose(choice){
+    if(dialogue.hidden||choiceLocked)return;
+    choiceLocked=true;
+    const npc=worldState.npcs.marcus;
+    const thought=abcXyzThink(npc,choice);
+    npc.lastChoice=choice;
+    npc.affinity+=choice==='positive'?2:-2;
+    npc.trust+=choice==='positive'?1:-1;
+    worldState.reputation+=choice==='positive'?1:-1;
+    remember(npc,`Player answered ${choice}; ${thought.decision}; reputation ${worldState.reputation}`);
+    npcLine.textContent=choice==='positive'
+      ? 'Good. I remember respect. The station is south—and I might have work for you later.'
+      :'All right. I remember disrespect too. Don’t expect favors from me.';
+    mission.textContent=choice==='positive'?'MISSION: Reach California Pink Line · Marcus may offer work':'MISSION: Reach California Pink Line · Marcus distrusts you';
+    setTimeout(()=>{dialogue.hidden=true},2400);
+  }
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    worldState.player={name:readChoice('characterName'),race:readChoice('characterRace'),build:readChoice('characterBuild'),hair:readChoice('characterHair'),face:readChoice('characterFace'),outfit:readChoice('characterOutfit'),spawn:'LITTLE_VILLAGE_GATES'};
+    save();startMenu.hidden=true;
+    mission.textContent='MISSION: Talk to Marcus at the Little Village gates';
+    setTimeout(openDialogue,500);
+  });
+  document.getElementById('negativeChoice').addEventListener('click',()=>choose('negative'));
+  document.getElementById('positiveChoice').addEventListener('click',()=>choose('positive'));
+  let previousLeft=false,previousRight=false;
+  function pollDialoguePad(){
+    const pad=[...(navigator.getGamepads?navigator.getGamepads():[])].find(Boolean);
+    if(pad&&!dialogue.hidden){
+      const left=Boolean(pad.buttons[14]?.pressed)||pad.axes[0]<-.7;
+      const right=Boolean(pad.buttons[15]?.pressed)||pad.axes[0]>.7;
+      if(left&&!previousLeft)choose('negative');
+      if(right&&!previousRight)choose('positive');
+      previousLeft=left;previousRight=right;
+    }
+    requestAnimationFrame(pollDialoguePad);
+  }
+  requestAnimationFrame(pollDialoguePad);
+})();
