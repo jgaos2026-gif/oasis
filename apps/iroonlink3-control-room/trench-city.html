@@ -10,15 +10,36 @@
 <body>
   <main class="world-shell">
     <canvas id="world" aria-label="Playable Trench City Chicago world"></canvas>
+    <section id="startMenu" class="start-menu" aria-labelledby="startTitle">
+      <form id="characterForm" class="character-card">
+        <p>OASIS PRESENTS</p><h1 id="startTitle">TRENCH CITY</h1><h2>Create your character</h2>
+        <div class="character-grid">
+          <label>Name<input id="characterName" maxlength="24" value="Player One" required /></label>
+          <label>Race / background<select id="characterRace"><option>Black</option><option>Latino</option><option>White</option><option>Asian</option><option>Native American</option><option>Middle Eastern</option><option>Mixed</option><option>Custom</option></select></label>
+          <label>Build<select id="characterBuild"><option>Average</option><option>Lean</option><option>Heavy</option><option>Athletic</option></select></label>
+          <label>Hair<select id="characterHair"><option>Fade</option><option>Braids</option><option>Afro</option><option>Long</option><option>Buzz cut</option><option>Bald</option></select></label>
+          <label>Face<select id="characterFace"><option>Young</option><option>Sharp</option><option>Round</option><option>Weathered</option></select></label>
+          <label>Starting outfit<select id="characterOutfit"><option>Hoodie and jeans</option><option>Work clothes</option><option>Tracksuit</option><option>Plain tee and cargos</option></select></label>
+        </div>
+        <div class="starting-money"><span>POCKET <strong>$1,000</strong></span><span>BANK <strong>$1,000</strong></span></div>
+        <button type="submit">START AT LITTLE VILLAGE GATES</button>
+      </form>
+    </section>
     <header class="hud top-hud">
       <div><p>OASIS / TRENCH CITY</p><h1>Chicago — 26th & California</h1></div>
       <div class="status"><span id="controllerState">Keyboard / touch ready</span><span id="fps">60 FPS target</span></div>
     </header>
     <section class="hud player-hud" aria-label="Player status">
+      <div class="money"><span>CASH <strong id="cash">$1,000</strong></span><span>BANK <strong id="bank">$1,000</strong></span></div>
       <label>HEALTH <meter id="health" min="0" max="100" value="100"></meter></label>
       <label>STAMINA <meter id="stamina" min="0" max="100" value="100"></meter></label>
       <label>HUNGER <meter id="hunger" min="0" max="100" value="15"></meter></label>
       <strong id="mission">MISSION: Walk to the California Pink Line station</strong>
+    </section>
+    <section id="dialogue" class="dialogue" hidden aria-live="polite">
+      <p id="npcName">MARCUS</p><blockquote id="npcLine"></blockquote>
+      <div><button id="negativeChoice" type="button">◀ NEGATIVE</button><button id="positiveChoice" type="button">POSITIVE ▶</button></div>
+      <small>Controller: D-pad left = negative · D-pad right = positive</small>
     </section>
     <section class="hud era-panel">
       <label for="era">CITY YEAR <output id="eraValue">2000</output></label>
