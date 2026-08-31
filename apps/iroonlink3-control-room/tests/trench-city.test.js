@@ -1,0 +1,3 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+test('Trench City room ships its world, controls, and era layer',()=>{const html=fs.readFileSync(path.join(root,'trench-city.html'),'utf8');const js=fs.readFileSync(path.join(root,'scripts/trench-city.js'),'utf8');assert.match(html,/id="world"/);assert.match(html,/min="1995" max="2015"/);assert.match(html,/data-move="left"/);assert.match(js,/navigator\.getGamepads/);assert.match(js,/navigator\.xr/);assert.match(js,/26th Street Shops/)});
