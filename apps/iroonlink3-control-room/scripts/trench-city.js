@@ -49,7 +49,7 @@
     }
   };
   function readChoice(id){return document.getElementById(id).value}
-  function save(){localStorage.setItem(memoryKey,JSON.stringify(worldState))}
+  function save(){localStorage.setItem(memoryKey,JSON.stringify(worldState));dispatchEvent(new CustomEvent('trench:state-change',{detail:JSON.parse(JSON.stringify(worldState))}))}
   function remember(npc,event){npc.memories.push({event,year:Number(document.getElementById('era').value),at:new Date().toISOString()});npc.memories=npc.memories.slice(-30);save()}
   function abcXyzThink(npc,choice){
     const ABC={affect:npc.affinity,belief:npc.trust,context:npc.memories.length};
@@ -80,6 +80,8 @@
     mission.textContent=choice==='positive'?'MISSION: Reach California Pink Line · Marcus may offer work':'MISSION: Reach California Pink Line · Marcus distrusts you';
     setTimeout(()=>{dialogue.hidden=true},2400);
   }
+  const priorSave=localStorage.getItem(memoryKey);
+  if(priorSave){try{Object.assign(worldState,JSON.parse(priorSave))}catch(_error){localStorage.removeItem(memoryKey)}}
   form.addEventListener('submit',event=>{
     event.preventDefault();
     worldState.player={name:readChoice('characterName'),race:readChoice('characterRace'),build:readChoice('characterBuild'),hair:readChoice('characterHair'),face:readChoice('characterFace'),outfit:readChoice('characterOutfit'),spawn:'LITTLE_VILLAGE_GATES'};
