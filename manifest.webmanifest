@@ -1,0 +1,23 @@
+{
+  "name": "Trench City VR — OASIS",
+  "short_name": "Trench City",
+  "description": "Public Trench City game channel isolated from the OASIS business control plane.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#03070b",
+  "theme_color": "#050a0f",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
