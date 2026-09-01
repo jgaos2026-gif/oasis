@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Trench City VR — Chicago</title>
   <meta name="description" content="Playable Trench City Chicago district inside OASIS." />
+  <meta name="theme-color" content="#050a0f" />
+  <link rel="manifest" href="trench-city-app.webmanifest" />
+  <link rel="icon" href="assets/trench-city-icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles/trench-city.css" />
 </head>
 <body>
@@ -27,7 +30,7 @@
     </section>
     <header class="hud top-hud">
       <div><p>OASIS / TRENCH CITY</p><h1>Chicago — 26th & California</h1></div>
-      <div class="status"><span id="controllerState">Keyboard / touch ready</span><span id="fps">60 FPS target</span></div>
+      <div class="status"><span id="braidState">Braid checking</span><span id="controllerState">Keyboard / touch ready</span><span id="fps">60 FPS target</span></div>
     </header>
     <section class="hud player-hud" aria-label="Player status">
       <div class="money"><span>CASH <strong id="cash">$1,000</strong></span><span>BANK <strong id="bank">$1,000</strong></span></div>
@@ -48,6 +51,7 @@
     </section>
     <nav class="hud actions" aria-label="World controls">
       <a href="vr.html">OASIS VR</a>
+      <button id="installApp" type="button" hidden>INSTALL APP</button>
       <button id="enterWorld" type="button">ENTER CHICAGO</button>
       <button id="enterVr" type="button">ENTER VR</button>
       <button id="recenter" type="button">RECENTER</button>
@@ -58,5 +62,6 @@
     <aside class="legend" aria-label="Controls">Move: WASD / arrows / left stick · Look: mouse / right stick · A: interact · Start: pause</aside>
   </main>
   <script src="scripts/trench-city.js"></script>
+  <script src="scripts/trench-braid.js"></script>
 </body>
 </html>
