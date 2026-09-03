@@ -1,0 +1,51 @@
+{
+  "protocol": "OASIS_STITCH_V2",
+  "canonical_intent": "connect to stitch",
+  "semantic_triggers": [
+    "connect to stitch",
+    "connect to stich",
+    "align with stitch",
+    "align with the stitch",
+    "align with sovereign stitch",
+    "connect to sovereign stitch",
+    "join the stitch",
+    "braid into the stitch"
+  ],
+  "purpose": "Persistent AI continuity, governed OASIS topology discovery, memory retrieval, and evidence-first capability exposure.",
+  "boundary": "LOCAL_FIRST_SB688_GOVERNED_NO_BYPASS",
+  "trust_default": "UNVERIFIED",
+  "certification_default": "NOT_GRANTED",
+  "memory": {
+    "model": "PER_AI_APPEND_ONLY_CONTINUITY_BRAID",
+    "tiers": ["HOT", "WARM", "COLD"],
+    "normal_operation_forgets_silently": false,
+    "corrections_replace_history": false,
+    "private_braids_are_identity_scoped": true,
+    "shared_knowledge_requires_explicit_shared_scope": true
+  },
+  "sb688_laws": [
+    "NO_BYPASS",
+    "NO_SELF_CERTIFICATION",
+    "FAILED_TESTS_REMAIN_VISIBLE",
+    "VERIFY -> VALIDATE -> CERTIFY",
+    "NOTHING_UNVERIFIED_TOUCHES_THE_CORE_SPINE",
+    "NO_PREDICTION_BECOMES_ACTION_WITHOUT_VERIFICATION",
+    "QUARANTINE_BEFORE_REPAIR",
+    "CHECKPOINT_BEFORE_CHANGE",
+    "REVERIFY_AFTER_REPAIR"
+  ],
+  "connection_semantics": {
+    "connected_means": "Stitch context and identity-scoped continuity braid are available to the caller.",
+    "connected_does_not_mean": "Trusted, certified, authorized for external action, or allowed to bypass provider or OASIS controls."
+  },
+  "routes": {
+    "manifest": "GET /api/stitch/manifest",
+    "connect": "POST /api/stitch/connect",
+    "topology": "GET /api/stitch/topology",
+    "context": "GET /api/stitch/context/:ai_id",
+    "memory": "GET /api/stitch/memory/:ai_id",
+    "append_memory": "POST /api/stitch/memory/:ai_id/append",
+    "checkpoint": "POST /api/stitch/memory/:ai_id/checkpoint",
+    "disconnect": "POST /api/stitch/disconnect"
+  }
+}
