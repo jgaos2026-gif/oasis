@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
+const { randomBytes, timingSafeEqual, createHash } = require('node:crypto');
 const { appendRecord, checkpoint, condense, ensureAiId, readBraid } = require('./stitch-memory');
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -48,11 +48,16 @@ function normalizeIntent(value) {
     .trim();
 }
 
+function tokenHash(token) {
+  return createHash('sha256').update(String(token || ''), 'utf8').digest();
+}
+
 function createStitchGateway(options = {}) {
   const dataRoot = options.dataRoot;
   const manifestFile = options.manifestFile;
   const topologyProvider = options.topologyProvider || (() => ({ nodes: [], pairs: [] }));
   const signalFile = options.signalFile || null;
+  const sessions = new Map();
 
   if (!dataRoot || !manifestFile) throw new Error('stitch_gateway_paths_required');
 
@@ -63,6 +68,25 @@ function createStitchGateway(options = {}) {
   function isConnectIntent(value) {
     const current = normalizeIntent(value);
     return manifest().semantic_triggers.some((trigger) => current.includes(normalizeIntent(trigger)));
+  }
+
+  function issueSession(aiId) {
+    const token = randomBytes(32).toString('hex');
+    sessions.set(aiId, tokenHash(token));
+    return token;
+  }
+
+  function requireSession(req, aiId) {
+    const claimedAi = String(req.headers['x-stitch-ai-id'] || '');
+    const token = String(req.headers['x-stitch-session'] || '');
+    const expected = sessions.get(aiId);
+    if (claimedAi !== aiId || !expected || !token) {
+      throw Object.assign(new Error('stitch_session_unauthorized'), { statusCode: 401 });
+    }
+    const observed = tokenHash(token);
+    if (observed.length !== expected.length || !timingSafeEqual(observed, expected)) {
+      throw Object.assign(new Error('stitch_session_unauthorized'), { statusCode: 401 });
+    }
   }
 
   function buildContext(aiId) {
@@ -125,6 +149,7 @@ function createStitchGateway(options = {}) {
       const contextMatch = url.pathname.match(/^\/api\/stitch\/context\/([^/]+)$/);
       if (req.method === 'GET' && contextMatch) {
         const aiId = ensureAiId(decodeURIComponent(contextMatch[1]));
+        requireSession(req, aiId);
         json(res, 200, buildContext(aiId));
         return true;
       }
@@ -132,6 +157,7 @@ function createStitchGateway(options = {}) {
       const memoryMatch = url.pathname.match(/^\/api\/stitch\/memory\/([^/]+)$/);
       if (req.method === 'GET' && memoryMatch) {
         const aiId = ensureAiId(decodeURIComponent(memoryMatch[1]));
+        requireSession(req, aiId);
         json(res, 200, readBraid(dataRoot, aiId, { includeShared: false }));
         return true;
       }
@@ -155,6 +181,7 @@ function createStitchGateway(options = {}) {
             restored_records_before_connect: braid.records.length
           }
         });
+        const sessionToken = issueSession(aiId);
         json(res, 200, {
           protocol: manifest().protocol,
           connection: 'ESTABLISHED',
@@ -167,6 +194,8 @@ function createStitchGateway(options = {}) {
           memory_restored: braid.records.length > 0,
           restored_record_count: braid.records.length,
           session_record_hash: sessionRecord.record_hash,
+          session_token: sessionToken,
+          session_note: 'Ephemeral local session authority. Persistent memory survives process restart; this token does not.',
           next: 'VERIFY -> VALIDATE -> CERTIFY'
         });
         return true;
@@ -175,6 +204,7 @@ function createStitchGateway(options = {}) {
       const appendMatch = url.pathname.match(/^\/api\/stitch\/memory\/([^/]+)\/append$/);
       if (req.method === 'POST' && appendMatch) {
         const aiId = ensureAiId(decodeURIComponent(appendMatch[1]));
+        requireSession(req, aiId);
         const body = await readJson(req);
         if (body.ai_id && body.ai_id !== aiId) {
           json(res, 403, { error: 'cross_identity_memory_write_denied' });
@@ -198,6 +228,7 @@ function createStitchGateway(options = {}) {
       const checkpointMatch = url.pathname.match(/^\/api\/stitch\/memory\/([^/]+)\/checkpoint$/);
       if (req.method === 'POST' && checkpointMatch) {
         const aiId = ensureAiId(decodeURIComponent(checkpointMatch[1]));
+        requireSession(req, aiId);
         const body = await readJson(req);
         const record = checkpoint(dataRoot, aiId, body.reason || '');
         json(res, 201, { checkpoint: record });
@@ -207,6 +238,7 @@ function createStitchGateway(options = {}) {
       if (req.method === 'POST' && url.pathname === '/api/stitch/disconnect') {
         const body = await readJson(req);
         const aiId = ensureAiId(body.ai_id);
+        requireSession(req, aiId);
         const condensed = condense(dataRoot, aiId);
         const disconnectRecord = appendRecord(dataRoot, aiId, {
           tier: 'COLD',
@@ -218,6 +250,7 @@ function createStitchGateway(options = {}) {
             condensation_record_id: condensed ? condensed.record_id : null
           }
         });
+        sessions.delete(aiId);
         json(res, 200, {
           protocol: manifest().protocol,
           connection: 'CLOSED',
