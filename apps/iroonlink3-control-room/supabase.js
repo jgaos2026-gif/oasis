@@ -46,6 +46,7 @@ function createSupabaseRepository(options = {}) {
         provider: enabled ? 'supabase' : 'local-json',
         configured: enabled,
         missing: enabled ? [] : config.missing,
+        serviceRoleKeyServerOnly: true,
         serviceSecretServerOnly: true,
         legacySecretFallback: config.legacySecretFallback,
         legacyPublishableFallback: config.legacyPublishableFallback,
@@ -76,8 +77,6 @@ function createSupabaseRepository(options = {}) {
       return result.data && result.data[0] ? result.data[0] : request;
     },
 
-    // Brick 1 is a governed OASIS CLIP. These methods pin actor identity
-    // server-side so browser/request payloads cannot choose VERA/SENTINEL/AVA.
     async brick1Status(orderId) {
       return rpc('brick1_order_status', { p_order_id: orderId });
     },
