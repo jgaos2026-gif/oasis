@@ -8,17 +8,18 @@
 <meta name="oasis-trust" content="UNVERIFIED">
 <meta name="oasis-certification" content="NOT_GRANTED">
 <style>
-:root{color-scheme:dark;--bg:#03070a;--panel:#081117;--gold:#e6b82c;--cyan:#38d7ff;--green:#50ef8a;--red:#ff6675;--muted:#81929d}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#102933 0,#03070a 45%);color:#edf8fc;font-family:Consolas,monospace}.wrap{max-width:1100px;margin:auto;padding:28px 18px}.eyebrow{color:var(--gold);letter-spacing:.17em;font-weight:900;font-size:12px}h1{font-size:clamp(34px,7vw,74px);margin:8px 0}.sub{color:var(--cyan);font-weight:900}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:22px}.card{background:rgba(5,14,20,.91);border:1px solid #263943;border-top:2px solid var(--gold);padding:16px;border-radius:8px}.label{font-size:11px;letter-spacing:.11em;color:var(--muted)}.value{font-weight:900;margin-top:6px}.gold{color:var(--gold)}.cyan{color:var(--cyan)}.green{color:var(--green)}.red{color:var(--red)}input,button,textarea{font:inherit}input,textarea{width:100%;background:#020609;border:1px solid #2d414a;color:#eef8fb;padding:10px;margin-top:7px}button{background:#091217;border:1px solid var(--gold);color:var(--gold);font-weight:900;padding:11px 14px;margin:8px 8px 0 0;cursor:pointer}pre{white-space:pre-wrap;word-break:break-word;min-height:180px;background:#020609;border:1px solid #21343d;padding:14px}.law{line-height:1.8;color:#d6e5ea}.footer{margin-top:20px;border:1px solid #4d3a0c;padding:14px;text-align:center;color:var(--gold);font-weight:900}</style>
+:root{color-scheme:dark;--bg:#03070a;--panel:#081117;--gold:#e6b82c;--cyan:#38d7ff;--green:#50ef8a;--red:#ff6675;--muted:#81929d}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#102933 0,#03070a 45%);color:#edf8fc;font-family:Consolas,monospace}.wrap{max-width:1180px;margin:auto;padding:28px 18px 60px}.eyebrow{color:var(--gold);letter-spacing:.17em;font-weight:900;font-size:12px}h1{font-size:clamp(34px,7vw,74px);margin:8px 0}.sub{color:var(--cyan);font-weight:900}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-top:22px}.card{background:rgba(5,14,20,.91);border:1px solid #263943;border-top:2px solid var(--gold);padding:16px;border-radius:8px}.label{font-size:11px;letter-spacing:.11em;color:var(--muted)}.value{font-weight:900;margin-top:6px}.gold{color:var(--gold)}.cyan{color:var(--cyan)}.green{color:var(--green)}.red{color:var(--red)}input,button,textarea{font:inherit}input,textarea{width:100%;background:#020609;border:1px solid #2d414a;color:#eef8fb;padding:10px;margin-top:7px}button{background:#091217;border:1px solid var(--gold);color:var(--gold);font-weight:900;padding:11px 14px;margin:8px 8px 0 0;cursor:pointer}button:hover{background:#161b18}pre{white-space:pre-wrap;word-break:break-word;min-height:180px;max-height:520px;overflow:auto;background:#020609;border:1px solid #21343d;padding:14px}.law{line-height:1.8;color:#d6e5ea}.footer{margin-top:20px;border:1px solid #4d3a0c;padding:14px;text-align:center;color:var(--gold);font-weight:900}.small{font-size:12px;color:var(--muted);line-height:1.5}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}</style>
 </head>
 <body>
 <div class="wrap">
 <div class="eyebrow">JGA ENTERPRISES • OASIS • UNIVERSAL BRAID</div>
 <h1>STITCH SIGNAL ROOM</h1>
-<div class="sub">AI CONTINUITY • MEMORY BRAID • SB688 GOVERNANCE</div>
+<div class="sub">AI CONTINUITY • MEMORY BRAID • CONNECTION PROOF • SB688 GOVERNANCE</div>
 
 <div class="grid">
   <div class="card"><div class="label">PROTOCOL</div><div class="value gold">OASIS_STITCH_V2</div></div>
   <div class="card"><div class="label">CONNECTION</div><div id="connection" class="value cyan">NOT CONNECTED</div></div>
+  <div class="card"><div class="label">MEMORY</div><div id="memoryState" class="value cyan">NOT LOADED</div></div>
   <div class="card"><div class="label">TRUST</div><div class="value red">UNVERIFIED</div></div>
   <div class="card"><div class="label">CERTIFICATION</div><div class="value gold">NOT_GRANTED</div></div>
 </div>
@@ -29,26 +30,57 @@
   <label>AI ID<input id="aiId" value="CHATGPT"></label>
   <label>Intent<input id="intent" value="connect to stitch"></label>
   <label>Client<input id="client" value="OASIS_SIGNAL_ROOM"></label>
-  <button id="connectBtn">CONNECT</button>
+  <button id="connectBtn">CONNECT + RESTORE MEMORY</button>
   <button id="contextBtn">LOAD CONTEXT</button>
-  <button id="disconnectBtn">DISCONNECT</button>
+  <button id="proofBtn">VIEW PROOF</button>
+  <button id="disconnectBtn">CHECKPOINT + DISCONNECT</button>
 </section>
 
 <section class="card">
-  <div class="label">APPEND MEMORY</div>
-  <label>Memory<textarea id="memoryText" rows="6" placeholder="Memory to preserve in this AI continuity braid"></textarea></label>
+  <div class="label">MEMORY UPLOAD / DOWNLOAD</div>
+  <label>New memory<textarea id="memoryText" rows="5" placeholder="Memory to preserve in this AI continuity braid"></textarea></label>
   <button id="appendBtn">APPEND UNVERIFIED MEMORY</button>
   <button id="checkpointBtn">CHECKPOINT</button>
+  <button id="exportBtn">DOWNLOAD MEMORY BUNDLE</button>
+  <label>Upload memory bundle<input id="importFile" type="file" accept="application/json,.json"></label>
+  <button id="importBtn">UPLOAD + VERIFY / QUARANTINE</button>
+  <div class="small">Imported memory never becomes trusted merely because it was uploaded. Invalid identity/hash/chain → QUARANTINE.</div>
+</section>
+
+<section class="card">
+  <div class="label">AI / AVA CHOICE PROVENANCE</div>
+  <label>Options considered<textarea id="decisionOptions" rows="3" placeholder="One option per line"></textarea></label>
+  <label>Selected option<input id="decisionSelected"></label>
+  <label>Reason<textarea id="decisionReason" rows="4"></textarea></label>
+  <label>Evidence refs<textarea id="decisionEvidence" rows="2" placeholder="One evidence reference per line"></textarea></label>
+  <label>Memory refs<textarea id="decisionMemory" rows="2" placeholder="One memory hash/id per line"></textarea></label>
+  <button id="decisionBtn">RECORD CHOICE PROOF</button>
+  <div class="small">Classification: SELF_REPORTED_AI_CHOICE. This proves provenance was recorded; it does not claim metaphysical free will.</div>
 </section>
 </div>
+
+<section class="card">
+  <div class="label">CONTEXT AUGMENTATION PROOF</div>
+  <div class="small">Capture BEFORE, connect/load memory and topology, then capture AFTER. This measures added context/evidence/capability availability—not intrinsic model intelligence.</div>
+  <div class="metric-grid">
+    <label>Available memories<input id="mMem" type="number" min="0" value="0"></label>
+    <label>Verified facts<input id="mFacts" type="number" min="0" value="0"></label>
+    <label>Evidence references<input id="mEvidence" type="number" min="0" value="0"></label>
+    <label>Project context items<input id="mProject" type="number" min="0" value="0"></label>
+    <label>Authorized topology nodes<input id="mTopology" type="number" min="0" value="0"></label>
+    <label>Available capabilities<input id="mCaps" type="number" min="0" value="0"></label>
+  </div>
+  <button id="beforeBtn">CAPTURE BEFORE</button>
+  <button id="afterBtn">CAPTURE AFTER + MEASURE</button>
+</section>
 
 <section class="card">
 <div class="label">SB688 LAW</div>
 <div class="law">NO BYPASS<br>NO SELF-CERTIFICATION<br>FAILED TESTS REMAIN VISIBLE<br>VERIFY → VALIDATE → CERTIFY<br>NOTHING UNVERIFIED TOUCHES THE CORE SPINE<br>NO PREDICTION BECOMES ACTION WITHOUT VERIFICATION<br>QUARANTINE BEFORE REPAIR • CHECKPOINT BEFORE CHANGE • REVERIFY AFTER REPAIR</div>
 </section>
 
-<section class="card"><div class="label">GATEWAY OUTPUT</div><pre id="out">Ready.</pre></section>
-<div class="footer">CONNECTION GRANTS CONTEXT — NEVER AUTOMATIC TRUST</div>
+<section class="card"><div class="label">GATEWAY / PROOF OUTPUT</div><pre id="out">Ready.</pre></section>
+<div class="footer">CONNECT → RESTORE → OPERATE → PROVE → EXPORT → CHECKPOINT → DISCONNECT • NO TRUST BY PHRASE ALONE</div>
 </div>
 <script>
 (() => {
@@ -58,19 +90,38 @@
   let sessionToken = '';
   let connectedAi = '';
 
-  function headers(){
+  function headers(jsonBody=true){
     return {
-      'Content-Type':'application/json',
+      ...(jsonBody ? {'Content-Type':'application/json'} : {}),
       ...(sessionToken ? {'X-Stitch-Session':sessionToken,'X-Stitch-AI-ID':connectedAi} : {})
     };
   }
 
   async function request(url, options={}){
-    const response = await fetch(url, {...options, headers:{...headers(), ...(options.headers||{})}});
+    const response = await fetch(url, {...options, headers:{...headers(options.body !== undefined), ...(options.headers||{})}});
     const body = await response.json().catch(() => ({}));
     out.textContent = JSON.stringify(body,null,2);
     if(!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
     return body;
+  }
+
+  function requireConnection(){
+    if(!connectedAi || !sessionToken) throw new Error('Connect to Stitch first');
+  }
+
+  function lines(id){
+    return $(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  }
+
+  function metrics(){
+    return {
+      available_memories:Number($('mMem').value)||0,
+      verified_facts:Number($('mFacts').value)||0,
+      evidence_references:Number($('mEvidence').value)||0,
+      project_context_items:Number($('mProject').value)||0,
+      authorized_topology_nodes:Number($('mTopology').value)||0,
+      available_capabilities:Number($('mCaps').value)||0
+    };
   }
 
   $('connectBtn').onclick = async () => {
@@ -79,30 +130,92 @@
     sessionToken = body.session_token;
     $('connection').textContent = 'CONTEXT LINK ESTABLISHED';
     $('connection').className = 'value green';
+    $('memoryState').textContent = body.memory_restored ? `RESTORED ${body.restored_record_count}` : 'NEW BRAID';
+    $('memoryState').className = 'value green';
   };
 
   $('contextBtn').onclick = async () => {
-    if(!connectedAi) throw new Error('Connect first');
-    await request('/api/stitch/context/' + encodeURIComponent(connectedAi));
+    requireConnection();
+    const body = await request('/api/stitch/context/' + encodeURIComponent(connectedAi));
+    $('mMem').value = body.private_memory_records?.length || 0;
+    $('mFacts').value = body.certified_memory_records?.length || 0;
+    $('mEvidence').value = body.private_memory_records?.filter(x=>x.evidence).length || 0;
+    $('mProject').value = body.private_memory_records?.length || 0;
+    $('mTopology').value = body.topology?.nodes?.length || 0;
+    $('mCaps').value = body.capabilities?.length || 0;
   };
 
   $('appendBtn').onclick = async () => {
-    if(!connectedAi) throw new Error('Connect first');
+    requireConnection();
     await request('/api/stitch/memory/' + encodeURIComponent(connectedAi) + '/append', {method:'POST', body:JSON.stringify({tier:'HOT',scope:'PRIVATE',trust:'UNVERIFIED',kind:'USER_CONTEXT',content:$('memoryText').value})});
   };
 
   $('checkpointBtn').onclick = async () => {
-    if(!connectedAi) throw new Error('Connect first');
+    requireConnection();
     await request('/api/stitch/memory/' + encodeURIComponent(connectedAi) + '/checkpoint', {method:'POST', body:JSON.stringify({reason:'Signal Room manual checkpoint'})});
   };
 
+  $('exportBtn').onclick = async () => {
+    requireConnection();
+    const response = await fetch('/api/stitch/memory/' + encodeURIComponent(connectedAi) + '/export', {headers:headers(false)});
+    const body = await response.json();
+    out.textContent = JSON.stringify(body,null,2);
+    if(!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+    const blob = new Blob([JSON.stringify(body,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${connectedAi}-stitch-memory.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  $('importBtn').onclick = async () => {
+    requireConnection();
+    const file = $('importFile').files[0];
+    if(!file) throw new Error('Choose a memory bundle first');
+    const bundle = JSON.parse(await file.text());
+    await request('/api/stitch/memory/' + encodeURIComponent(connectedAi) + '/import', {method:'POST', body:JSON.stringify({bundle})});
+  };
+
+  $('decisionBtn').onclick = async () => {
+    requireConnection();
+    await request('/api/stitch/decision', {method:'POST', body:JSON.stringify({
+      ai_id:connectedAi,
+      options_considered:lines('decisionOptions'),
+      selected_option:$('decisionSelected').value,
+      reason:$('decisionReason').value,
+      evidence_refs:lines('decisionEvidence'),
+      memory_refs:lines('decisionMemory')
+    })});
+  };
+
+  $('beforeBtn').onclick = async () => {
+    requireConnection();
+    await request('/api/stitch/benchmark/before', {method:'POST', body:JSON.stringify({ai_id:connectedAi,metrics:metrics(),metadata:{source:'STITCH_SIGNAL_ROOM'}})});
+  };
+
+  $('afterBtn').onclick = async () => {
+    requireConnection();
+    await request('/api/stitch/benchmark/after', {method:'POST', body:JSON.stringify({ai_id:connectedAi,metrics:metrics(),metadata:{source:'STITCH_SIGNAL_ROOM'}})});
+  };
+
+  $('proofBtn').onclick = async () => {
+    requireConnection();
+    await request('/api/stitch/proof/' + encodeURIComponent(connectedAi));
+  };
+
   $('disconnectBtn').onclick = async () => {
-    if(!connectedAi) throw new Error('Connect first');
+    requireConnection();
     await request('/api/stitch/disconnect', {method:'POST', body:JSON.stringify({ai_id:connectedAi,client:$('client').value})});
     sessionToken=''; connectedAi='';
     $('connection').textContent='NOT CONNECTED';
     $('connection').className='value cyan';
+    $('memoryState').textContent='CHECKPOINTED / DISCONNECTED';
   };
+
+  window.addEventListener('error', (event) => {
+    if(event.error) out.textContent = 'FAILED: ' + event.error.message;
+  });
 
   const params = new URLSearchParams(location.search);
   if(params.get('intent')) $('intent').value = params.get('intent');
