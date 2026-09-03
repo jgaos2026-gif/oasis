@@ -1,14 +1,19 @@
 'use strict';
 
+const path = require('node:path');
 const { timingSafeEqual } = require('node:crypto');
-const { createServer: createBaseServer } = require('./server');
+const { createServer: createBaseServer, topology } = require('./server');
 const { createSupabaseRepository } = require('./supabase');
+const { createStitchGateway } = require('./stitch-gateway');
 
 const DEFAULT_PORT = Number(process.env.PORT || 3000);
 const MAX_BODY_BYTES = 32 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const AVA_ACTIONS = new Set(['SET_QUOTE', 'START_PRODUCTION', 'REQUEST_QA', 'FULFILL', 'ARCHIVE', 'ESCALATE_EXCEPTION']);
 const ROUTINE_EXCEPTION_STATES = new Set(['RETRYABLE_EXCEPTION', 'WAITING_CUSTOMER', 'WAITING_PAYMENT', 'WAITING_QA']);
+const STITCH_MEMORY_ROOT = process.env.OASIS_STITCH_MEMORY_ROOT || 'C:\\JGA_ENTERPRISE\\Memory\\STITCH';
+const STITCH_MANIFEST_FILE = path.join(__dirname, 'data', 'stitch_manifest.json');
+const STITCH_SIGNAL_FILE = path.join(__dirname, 'stitch-signal.html');
 
 function json(res, statusCode, payload) {
   res.writeHead(statusCode, {
@@ -101,6 +106,13 @@ function installBrick1Routes(server, options = {}) {
     ? Boolean(options.syntheticMode)
     : String((options.env || process.env).BRICK1_SYNTHETIC_MODE || '').toLowerCase() === 'true';
 
+  const stitchGateway = createStitchGateway({
+    dataRoot: options.stitchMemoryRoot || STITCH_MEMORY_ROOT,
+    manifestFile: options.stitchManifestFile || STITCH_MANIFEST_FILE,
+    signalFile: options.stitchSignalFile || STITCH_SIGNAL_FILE,
+    topologyProvider: options.stitchTopologyProvider || (() => topology),
+  });
+
   server.on('request', async (req, res) => {
     let url;
     try {
@@ -109,6 +121,9 @@ function installBrick1Routes(server, options = {}) {
       json(res, 400, { error: 'invalid_url' });
       return;
     }
+
+    const stitchHandled = await stitchGateway.handle(req, res, url);
+    if (stitchHandled) return;
 
     if (!url.pathname.startsWith('/api/brick-one/')) {
       baseHandler(req, res);
@@ -242,6 +257,8 @@ function installBrick1Routes(server, options = {}) {
     }
   });
 
+  server.stitchGateway = stitchGateway;
+  server.stitchMemoryRoot = options.stitchMemoryRoot || STITCH_MEMORY_ROOT;
   return server;
 }
 
@@ -255,7 +272,15 @@ if (require.main === module) {
   const server = createServer();
   server.listen(DEFAULT_PORT, '127.0.0.1', () => {
     console.log(`JGAOS OASIS + Brick 1 backend listening on http://127.0.0.1:${DEFAULT_PORT}`);
+    console.log(`Permanent Stitch Signal Room: http://127.0.0.1:${DEFAULT_PORT}/room/stitch-signal`);
+    console.log(`Persistent Stitch memory root: ${server.stitchMemoryRoot}`);
   });
 }
 
-module.exports = { createServer, installBrick1Routes, roleTokens, safeEqual };
+module.exports = {
+  STITCH_MEMORY_ROOT,
+  createServer,
+  installBrick1Routes,
+  roleTokens,
+  safeEqual,
+};
