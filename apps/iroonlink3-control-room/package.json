@@ -5,7 +5,7 @@
   "main": "brick1-server.js",
   "scripts": {
     "start": "node brick1-server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/backend.test.js tests/brick1-supabase.test.js tests/brick1-server.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
