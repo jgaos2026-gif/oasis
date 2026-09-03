@@ -11,7 +11,7 @@
     "join the stitch",
     "braid into the stitch"
   ],
-  "purpose": "Persistent AI continuity, governed OASIS topology discovery, memory retrieval, and evidence-first capability exposure.",
+  "purpose": "Persistent AI continuity, governed OASIS topology discovery, memory retrieval, memory transfer, proof capture, and evidence-first capability exposure.",
   "boundary": "LOCAL_FIRST_SB688_GOVERNED_NO_BYPASS",
   "trust_default": "UNVERIFIED",
   "certification_default": "NOT_GRANTED",
@@ -21,7 +21,18 @@
     "normal_operation_forgets_silently": false,
     "corrections_replace_history": false,
     "private_braids_are_identity_scoped": true,
-    "shared_knowledge_requires_explicit_shared_scope": true
+    "shared_knowledge_requires_explicit_shared_scope": true,
+    "imports_enter_unverified": true,
+    "invalid_imports_are_quarantined": true,
+    "exports_include_source_chain_proof": true
+  },
+  "proof": {
+    "connection_receipt": "STITCH_CONNECTION_PROOF_V1",
+    "memory_bundle": "STITCH_MEMORY_BUNDLE_V1",
+    "context_augmentation": "STITCH_CONTEXT_AUGMENTATION_PROOF_V1",
+    "decision_provenance": "SELF_REPORTED_AI_CHOICE",
+    "lifecycle": "STITCH_LIFECYCLE_PROOF_V1",
+    "claim_boundary": "Proof records demonstrate system-observed connection, persistence, context availability, and recorded decision provenance. They do not prove consciousness, metaphysical free will, or intrinsic model intelligence increase."
   },
   "sb688_laws": [
     "NO_BYPASS",
@@ -35,17 +46,24 @@
     "REVERIFY_AFTER_REPAIR"
   ],
   "connection_semantics": {
-    "connected_means": "Stitch context and identity-scoped continuity braid are available to the caller.",
-    "connected_does_not_mean": "Trusted, certified, authorized for external action, or allowed to bypass provider or OASIS controls."
+    "connected_means": "Stitch context and identity-scoped continuity braid are available to the caller and a hash-backed connection proof is recorded.",
+    "connected_does_not_mean": "Trusted, certified, conscious, intrinsically more intelligent, authorized for external action, or allowed to bypass provider or OASIS controls."
   },
   "routes": {
+    "signal_room": "GET /room/stitch-signal",
     "manifest": "GET /api/stitch/manifest",
     "connect": "POST /api/stitch/connect",
     "topology": "GET /api/stitch/topology",
     "context": "GET /api/stitch/context/:ai_id",
     "memory": "GET /api/stitch/memory/:ai_id",
     "append_memory": "POST /api/stitch/memory/:ai_id/append",
+    "import_memory": "POST /api/stitch/memory/:ai_id/import",
+    "export_memory": "GET /api/stitch/memory/:ai_id/export",
     "checkpoint": "POST /api/stitch/memory/:ai_id/checkpoint",
+    "benchmark_before": "POST /api/stitch/benchmark/before",
+    "benchmark_after": "POST /api/stitch/benchmark/after",
+    "record_decision": "POST /api/stitch/decision",
+    "proof": "GET /api/stitch/proof/:ai_id",
     "disconnect": "POST /api/stitch/disconnect"
   }
 }
