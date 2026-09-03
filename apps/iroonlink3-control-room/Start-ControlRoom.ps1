@@ -19,7 +19,12 @@ Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
 Write-Host ""
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    throw "Node.js 18+ is required to run the OASIS Control Room backend."
+    throw "Node.js 22+ is required to run the OASIS Control Room backend."
+}
+
+$NodeMajor = [int](& node -p "process.versions.node.split('.')[0]")
+if ($NodeMajor -lt 22) {
+    throw "Node.js 22+ is required by the current Supabase client. Detected Node.js $(& node -v)."
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "node_modules"))) {
