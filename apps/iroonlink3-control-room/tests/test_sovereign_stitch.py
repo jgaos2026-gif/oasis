@@ -9,6 +9,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from sovereign_stitch.brick1_clip import (
+    Brick1Clip,
+    Brick1Error,
+    Brick1ExceptionState,
+    Brick1Request,
+)
 from sovereign_stitch.connector_broker import ConnectorDenied, SovereignConnectorBroker
 from sovereign_stitch.trust_engine import Judgment, TrustError, TrustState, new_record
 
@@ -107,6 +113,71 @@ class ConnectorNegativeControls(unittest.TestCase):
         self.assertFalse(envelope["raw_payload_enters_spine"])
         self.assertIn("payload_hash", envelope)
         self.assertNotIn("private", str(envelope))
+
+
+class Brick1ClipNegativeControls(unittest.TestCase):
+    def test_ava_can_submit_governed_operating_request(self):
+        clip = Brick1Clip()
+        envelope = clip.submit_ava_request(
+            Brick1Request(
+                order_id="order-ref-1",
+                action="START_PRODUCTION",
+                correlation_id="corr-1",
+                payload={"private_customer_brief": "must not cross"},
+            )
+        )
+        self.assertEqual(envelope["action"], "request.submit")
+        self.assertFalse(envelope["raw_payload_enters_spine"])
+        self.assertNotIn("private_customer_brief", str(envelope))
+        self.assertNotIn("must not cross", str(envelope))
+
+    def test_ava_cannot_request_unsupported_direct_authority(self):
+        clip = Brick1Clip()
+        with self.assertRaises(Brick1Error):
+            clip.submit_ava_request(
+                Brick1Request(
+                    order_id="order-ref-1",
+                    action="CERTIFY",
+                    correlation_id="corr-2",
+                    payload={},
+                )
+            )
+
+    def test_ava_can_open_routine_waiting_payment_exception(self):
+        clip = Brick1Clip()
+        envelope = clip.open_ava_exception(
+            order_id="order-ref-2",
+            state=Brick1ExceptionState.WAITING_PAYMENT,
+            correlation_id="corr-3",
+            code="DEPOSIT_PENDING",
+        )
+        self.assertEqual(envelope["action"], "request.submit")
+        self.assertFalse(envelope["raw_payload_enters_spine"])
+
+    def test_ava_cannot_unilaterally_quarantine_as_routine_exception(self):
+        clip = Brick1Clip()
+        with self.assertRaises(Brick1Error):
+            clip.open_ava_exception(
+                order_id="order-ref-3",
+                state=Brick1ExceptionState.QUARANTINED,
+                correlation_id="corr-4",
+                code="PAYMENT_ANOMALY",
+            )
+
+    def test_high_risk_exception_is_escalation_request_not_promotion(self):
+        clip = Brick1Clip()
+        envelope = clip.request_high_risk_exception(
+            order_id="order-ref-4",
+            state=Brick1ExceptionState.OWNER_REVIEW,
+            correlation_id="corr-5",
+            code="UNKNOWN_FINANCIAL_EXCEPTION",
+        )
+        self.assertEqual(envelope["action"], "request.submit")
+        self.assertFalse(envelope["raw_payload_enters_spine"])
+
+    def test_ava_self_certification_remains_forbidden(self):
+        clip = Brick1Clip()
+        clip.forbid_direct_certification()
 
 
 if __name__ == "__main__":
