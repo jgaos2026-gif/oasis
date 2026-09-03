@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 
 class ConsequenceError(ValueError):
@@ -87,6 +87,39 @@ class DecisionResult:
         }
 
 
+@dataclass(frozen=True)
+class ChaosResult:
+    """Simulation evidence describing sensitivity to nearby initial conditions.
+
+    This is not a market prediction and carries no execution or certification authority.
+    """
+
+    steps: int
+    perturbation: float
+    initial_distance: float
+    final_distance: float
+    max_distance: float
+    normalized_divergence: float
+    lyapunov_style_rate: float
+    tipping_points_crossed: tuple[float, ...]
+    attractor_period: int | None
+    unstable: bool
+    evidence_hash: str
+
+    def spine_reference(self) -> dict[str, Any]:
+        return {
+            "steps": self.steps,
+            "normalized_divergence": self.normalized_divergence,
+            "lyapunov_style_rate": self.lyapunov_style_rate,
+            "tipping_points_crossed": list(self.tipping_points_crossed),
+            "attractor_period": self.attractor_period,
+            "unstable": self.unstable,
+            "evidence_hash": self.evidence_hash,
+            "evidence_class": "SIMULATION",
+            "raw_payload_enters_spine": False,
+        }
+
+
 def _canonical_hash(value: Any) -> str:
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
@@ -106,10 +139,10 @@ def bayesian_update(*, prior_probability: float, prior_strength: float, successe
 
 
 class GeometryOfConsequenceEngine:
-    """Evidence-bounded consequence analysis for AVA.
+    """Evidence-bounded consequence and chaos-sensitivity analysis for AVA.
 
-    This module produces recommendations only. It has no authority to execute,
-    certify, validate, or promote trust state.
+    This module produces recommendations and simulation evidence only. It has no
+    authority to execute, certify, validate, or promote trust state.
     """
 
     def __init__(
@@ -119,15 +152,21 @@ class GeometryOfConsequenceEngine:
         max_sensitivity_for_recommend: float = 0.70,
         controlled_test_ev_floor: float = 0.0,
         probability_tolerance: float = 1e-6,
+        chaos_divergence_threshold: float = 25.0,
+        chaos_lyapunov_threshold: float = 0.05,
     ) -> None:
         if not 0 <= min_confidence <= 1:
             raise ConsequenceError("min_confidence outside [0,1]")
         if not 0 <= max_sensitivity_for_recommend <= 1:
             raise ConsequenceError("max_sensitivity_for_recommend outside [0,1]")
+        if chaos_divergence_threshold <= 1:
+            raise ConsequenceError("chaos_divergence_threshold must be greater than 1")
         self.min_confidence = min_confidence
         self.max_sensitivity_for_recommend = max_sensitivity_for_recommend
         self.controlled_test_ev_floor = controlled_test_ev_floor
         self.probability_tolerance = probability_tolerance
+        self.chaos_divergence_threshold = chaos_divergence_threshold
+        self.chaos_lyapunov_threshold = chaos_lyapunov_threshold
 
     def evaluate(self, decision: DecisionInput) -> DecisionResult:
         self._validate(decision)
@@ -225,6 +264,138 @@ class GeometryOfConsequenceEngine:
             evidence_hash=_canonical_hash(evidence_body),
         )
 
+    def analyze_chaos(
+        self,
+        *,
+        initial_state: float,
+        transition: Callable[[float], float],
+        perturbation: float = 1e-6,
+        steps: int = 24,
+        tipping_thresholds: tuple[float, ...] = (),
+        attractor_tolerance: float = 1e-6,
+        max_attractor_period: int = 8,
+    ) -> ChaosResult:
+        """Compare nearby deterministic trajectories to quantify forecast instability.
+
+        The caller supplies the transition model. This function does not claim that a
+        logistic map or any other toy dynamic is a literal market model.
+        """
+        if not math.isfinite(initial_state):
+            raise ConsequenceError("initial_state must be finite")
+        if perturbation <= 0 or not math.isfinite(perturbation):
+            raise ConsequenceError("perturbation must be finite and positive")
+        if steps < 2 or steps > 10000:
+            raise ConsequenceError("steps must be between 2 and 10000")
+        if attractor_tolerance <= 0:
+            raise ConsequenceError("attractor_tolerance must be positive")
+        if max_attractor_period < 1:
+            raise ConsequenceError("max_attractor_period must be positive")
+
+        a = float(initial_state)
+        b = float(initial_state + perturbation)
+        initial_distance = abs(b - a)
+        if initial_distance == 0:
+            raise ConsequenceError("perturbation did not change initial state")
+
+        trajectory_a = [a]
+        trajectory_b = [b]
+        distances: list[float] = []
+        tipping_crossed: set[float] = set()
+
+        for _ in range(steps):
+            a = float(transition(a))
+            b = float(transition(b))
+            if not math.isfinite(a) or not math.isfinite(b):
+                raise ConsequenceError("transition produced non-finite state")
+            trajectory_a.append(a)
+            trajectory_b.append(b)
+            distance = abs(b - a)
+            distances.append(distance)
+            for threshold in tipping_thresholds:
+                if not math.isfinite(threshold):
+                    raise ConsequenceError("tipping threshold must be finite")
+                if (a < threshold <= b) or (b < threshold <= a):
+                    tipping_crossed.add(float(threshold))
+
+        final_distance = distances[-1]
+        max_distance = max(distances)
+        normalized_divergence = max_distance / initial_distance
+        epsilon = max(initial_distance * 1e-12, 1e-15)
+        lyapunov_style_rate = math.log(max(final_distance, epsilon) / initial_distance) / steps
+        attractor_period = self._detect_attractor_period(
+            trajectory_a,
+            tolerance=attractor_tolerance,
+            max_period=max_attractor_period,
+        )
+
+        unstable = (
+            normalized_divergence >= self.chaos_divergence_threshold
+            or lyapunov_style_rate >= self.chaos_lyapunov_threshold
+            or bool(tipping_crossed)
+        )
+        evidence_body = {
+            "steps": steps,
+            "perturbation": perturbation,
+            "initial_distance": initial_distance,
+            "final_distance": final_distance,
+            "max_distance": max_distance,
+            "normalized_divergence": normalized_divergence,
+            "lyapunov_style_rate": lyapunov_style_rate,
+            "tipping_points_crossed": sorted(tipping_crossed),
+            "attractor_period": attractor_period,
+            "unstable": unstable,
+        }
+        return ChaosResult(
+            steps=steps,
+            perturbation=perturbation,
+            initial_distance=initial_distance,
+            final_distance=final_distance,
+            max_distance=max_distance,
+            normalized_divergence=normalized_divergence,
+            lyapunov_style_rate=lyapunov_style_rate,
+            tipping_points_crossed=tuple(sorted(tipping_crossed)),
+            attractor_period=attractor_period,
+            unstable=unstable,
+            evidence_hash=_canonical_hash(evidence_body),
+        )
+
+    def apply_chaos_guard(
+        self,
+        *,
+        decision: DecisionInput,
+        decision_result: DecisionResult,
+        chaos_result: ChaosResult,
+    ) -> DecisionResult:
+        """Downgrade an unstable forecast; chaos evidence can never upgrade authority."""
+        reasons = list(decision_result.reason_codes)
+        recommendation = decision_result.recommendation
+
+        if chaos_result.unstable:
+            if "CHAOS_SENSITIVITY_DETECTED" not in reasons:
+                reasons.append("CHAOS_SENSITIVITY_DETECTED")
+            if chaos_result.tipping_points_crossed and "TIPPING_POINT_CROSSED" not in reasons:
+                reasons.append("TIPPING_POINT_CROSSED")
+            if recommendation not in (Recommendation.VETO, Recommendation.HOLD):
+                recommendation = Recommendation.CONTROLLED_TEST if decision.reversible else Recommendation.HOLD
+        if chaos_result.lyapunov_style_rate >= self.chaos_lyapunov_threshold:
+            if "POSITIVE_DIVERGENCE_RATE" not in reasons:
+                reasons.append("POSITIVE_DIVERGENCE_RATE")
+
+        combined_hash = _canonical_hash(
+            {
+                "decision_evidence_hash": decision_result.evidence_hash,
+                "chaos_evidence_hash": chaos_result.evidence_hash,
+                "recommendation": recommendation.value,
+                "reason_codes": reasons,
+            }
+        )
+        return replace(
+            decision_result,
+            recommendation=recommendation,
+            reason_codes=tuple(reasons),
+            evidence_hash=combined_hash,
+        )
+
     def _validate(self, decision: DecisionInput) -> None:
         if not decision.decision_id or not decision.hypothesis:
             raise ConsequenceError("decision_id and hypothesis are required")
@@ -262,6 +433,19 @@ class GeometryOfConsequenceEngine:
                     seen.add(item)
                     ordered.append(item)
         return tuple(ordered)
+
+    @staticmethod
+    def _detect_attractor_period(trajectory: list[float], *, tolerance: float, max_period: int) -> int | None:
+        if len(trajectory) < 6:
+            return None
+        tail = trajectory[-min(len(trajectory), 32):]
+        for period in range(1, min(max_period, len(tail) // 2) + 1):
+            comparisons = min(period * 3, len(tail) - period)
+            if comparisons <= 0:
+                continue
+            if all(abs(tail[-1 - i] - tail[-1 - i - period]) <= tolerance for i in range(comparisons)):
+                return period
+        return None
 
     @staticmethod
     def _confidence(decision: DecisionInput) -> float:
