@@ -1,0 +1,58 @@
+{
+  "id": "SOVEREIGN_STITCH_LOCAL_INTELLIGENCE",
+  "version": "1.0.0",
+  "boundary": "LOCAL_FIRST_VERIFICATION_FIRST",
+  "core_laws": [
+    "NO_ACTIVE_STATE_BECOMES_TRUSTED_STATE_WITHOUT_VERIFICATION",
+    "NOTHING_UNVERIFIED_TOUCHES_THE_CORE_SPINE",
+    "NO_PREDICTION_BECOMES_ACTION_WITHOUT_VERIFICATION",
+    "NO_SELF_CERTIFICATION",
+    "FAILED_TESTS_REMAIN_VISIBLE"
+  ],
+  "trust_path": ["INGRESS", "UNVERIFIED", "VERIFIED", "VALIDATED", "CERTIFIED", "ACTIVE"],
+  "failure_path": ["FAILED", "QUARANTINED", "RECOVERY", "UNVERIFIED"],
+  "components": [
+    {"id": "SB688", "role": "sovereign truth law and quarantine doctrine"},
+    {"id": "SB689", "role": "correctional runtime, watchdog, ledger, containment and recovery"},
+    {"id": "SB699", "role": "predictive field encoder, modulator bus and receptor-gated signals"},
+    {"id": "SB700", "role": "local foundation core, readout heads and memory certification"},
+    {"id": "VERA", "role": "arbitration gate; cannot originate evidence it certifies"},
+    {"id": "QUBEX_1", "role": "independent active validation"},
+    {"id": "QUBEX_2", "role": "independent mirror validation"},
+    {"id": "AVA", "role": "safe interface layer; may request but never self-certify"},
+    {"id": "GHOST_PHOENIX", "role": "checkpoint and recovery path; certified checkpoints only"}
+  ],
+  "connectors": [
+    {
+      "id": "AVA_TO_STITCH",
+      "source": "AVA",
+      "destination": "SOVEREIGN_STITCH",
+      "default": "read_only",
+      "allowed_actions": ["status.read", "proof.read", "topology.read", "health.read", "request.submit"],
+      "forbidden_actions": ["trust.promote", "certify.self", "spine.raw.write", "credential.export"],
+      "max_capability_ttl_seconds": 300
+    },
+    {
+      "id": "STITCH_TO_OASIS",
+      "source": "SOVEREIGN_STITCH",
+      "destination": "OASIS",
+      "default": "read_only",
+      "allowed_actions": ["status.read", "proof.read", "topology.read", "health.read", "proof.append", "checkpoint.request"],
+      "forbidden_actions": ["spine.raw.write", "credential.export"],
+      "max_capability_ttl_seconds": 300
+    },
+    {
+      "id": "STITCH_TO_SUPABASE",
+      "source": "SOVEREIGN_STITCH",
+      "destination": "SUPABASE",
+      "default": "read_only",
+      "allowed_actions": ["status.read", "proof.read", "request.submit"],
+      "forbidden_actions": ["trust.promote", "certify.self", "spine.raw.write", "credential.export"],
+      "max_capability_ttl_seconds": 120
+    }
+  ],
+  "spine_policy": {
+    "raw_payloads_allowed": false,
+    "accepted_references": ["certified_state_ref", "verification_result", "manifest_ref", "checkpoint_ref", "evidence_hash"]
+  }
+}
