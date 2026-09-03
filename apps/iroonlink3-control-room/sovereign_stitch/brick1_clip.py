@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Any
 
 from .connector_broker import ConnectorDenied, SovereignConnectorBroker
+from .consequence_geometry import DecisionInput, DecisionResult, GeometryOfConsequenceEngine
 
 
 class Brick1Error(RuntimeError):
@@ -29,6 +30,7 @@ AVA_ALLOWED_REQUESTS = {
     "FULFILL",
     "ARCHIVE",
     "ESCALATE_EXCEPTION",
+    "CONSEQUENCE_RECOMMENDATION",
 }
 AVA_ALLOWED_EXCEPTION_STATES = {
     Brick1ExceptionState.RETRYABLE_EXCEPTION,
@@ -59,8 +61,13 @@ class Brick1Clip:
     inside Brick 1; only hashes/references cross the Sovereign Stitch boundary.
     """
 
-    def __init__(self, broker: SovereignConnectorBroker | None = None) -> None:
+    def __init__(
+        self,
+        broker: SovereignConnectorBroker | None = None,
+        consequence_engine: GeometryOfConsequenceEngine | None = None,
+    ) -> None:
         self.broker = broker or SovereignConnectorBroker()
+        self.consequence_engine = consequence_engine or GeometryOfConsequenceEngine()
 
     def submit_ava_request(self, request: Brick1Request) -> dict[str, Any]:
         if request.action not in AVA_ALLOWED_REQUESTS:
@@ -84,6 +91,42 @@ class Brick1Clip:
                 "payload_ref_only": True,
             },
         )
+
+    def analyze_consequence(
+        self,
+        *,
+        order_id: str,
+        correlation_id: str,
+        decision: DecisionInput,
+    ) -> tuple[DecisionResult, dict[str, Any]]:
+        """Analyze a decision, then submit only a reference-safe recommendation.
+
+        This does not execute or certify the recommendation. VERA/Qubex/Stitch
+        remain the independent authorization path.
+        """
+        result = self.consequence_engine.evaluate(decision)
+        reference = result.spine_reference()
+        capability = self.broker.issue_capability(
+            connector_id="AVA_TO_STITCH",
+            subject_id="ava:brick1-supervisor",
+            source="AVA",
+            destination="SOVEREIGN_STITCH",
+            actions=["request.submit"],
+            ttl_seconds=60,
+            correlation_id=correlation_id,
+        )
+        envelope = self.broker.authorize(
+            capability,
+            action="request.submit",
+            payload={
+                "brick": "JGA_BRICK_ONE_CLIP",
+                "order_ref": order_id,
+                "operation": "CONSEQUENCE_RECOMMENDATION",
+                "decision_ref": reference,
+                "payload_ref_only": True,
+            },
+        )
+        return result, envelope
 
     def open_ava_exception(
         self,
@@ -127,8 +170,6 @@ class Brick1Clip:
     ) -> dict[str, Any]:
         if state not in HIGH_RISK_EXCEPTION_STATES:
             raise Brick1Error("state is not a high-risk exception")
-        # AVA may request escalation, but this contract never promotes the
-        # order into QUARANTINED/RECOVERY/OWNER_REVIEW by itself.
         return self.submit_ava_request(
             Brick1Request(
                 order_id=order_id,
