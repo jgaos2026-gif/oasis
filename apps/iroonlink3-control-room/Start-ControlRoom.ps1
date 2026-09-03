@@ -9,21 +9,24 @@ if ($args.Count -gt 0) {
 
 Set-Location -LiteralPath $ProjectRoot
 
-$BundledPython = Join-Path $env:USERPROFILE ".cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
-$PythonExe = $null
-
-if (Test-Path -LiteralPath $BundledPython) {
-    $PythonExe = $BundledPython
-}
-else {
-    $PythonExe = "python"
-}
-
 Write-Host ""
-Write-Host "JGAOS2026-GIF ONE ROOM CONTROL ROOM" -ForegroundColor Cyan
-Write-Host "Local proof deck starting on http://127.0.0.1:$Port" -ForegroundColor Green
-Write-Host "Boundary: local-only; no external connectors, payments, SMS, email, or deployment." -ForegroundColor Yellow
+Write-Host "JGAOS2026-GIF OASIS CONTROL ROOM" -ForegroundColor Cyan
+Write-Host "Node backend starting on http://127.0.0.1:$Port" -ForegroundColor Green
+Write-Host "Brick 1 boundary: OASIS CLIP; AVA supervised; VERA/SENTINEL authority separated." -ForegroundColor Yellow
+Write-Host "Real payments remain disabled until connector credentials and live gates are verified." -ForegroundColor Yellow
 Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
 Write-Host ""
 
-& $PythonExe -m http.server $Port --bind 127.0.0.1
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    throw "Node.js 18+ is required to run the OASIS Control Room backend."
+}
+
+if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "node_modules"))) {
+    Write-Host "Installing locked Node dependencies with npm ci..." -ForegroundColor DarkCyan
+    & npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE" }
+}
+
+$env:PORT = [string]$Port
+& node (Join-Path $ProjectRoot "server.js")
+if ($LASTEXITCODE -ne 0) { throw "OASIS Control Room backend exited with code $LASTEXITCODE" }
