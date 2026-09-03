@@ -1,10 +1,10 @@
 {
   "name": "jgaos2026-gif-control-room",
-  "version": "1.0.0",
-  "description": "Node-based backend for the JGAOS2026-GIF control room topology and proof ledger",
-  "main": "server.js",
+  "version": "1.1.0",
+  "description": "Integrated OASIS Control Room with governed Jays Graphic Arts Brick 1 CLIP",
+  "main": "brick1-server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node brick1-server.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
