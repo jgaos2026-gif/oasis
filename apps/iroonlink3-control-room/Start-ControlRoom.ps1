@@ -10,10 +10,11 @@ if ($args.Count -gt 0) {
 Set-Location -LiteralPath $ProjectRoot
 
 Write-Host ""
-Write-Host "JGAOS2026-GIF OASIS CONTROL ROOM" -ForegroundColor Cyan
-Write-Host "Node backend starting on http://127.0.0.1:$Port" -ForegroundColor Green
+Write-Host "JGAOS2026-GIF OASIS CONTROL ROOM + BRICK 1" -ForegroundColor Cyan
+Write-Host "Integrated Node backend starting on http://127.0.0.1:$Port" -ForegroundColor Green
 Write-Host "Brick 1 boundary: OASIS CLIP; AVA supervised; VERA/SENTINEL authority separated." -ForegroundColor Yellow
-Write-Host "Real payments remain disabled until connector credentials and live gates are verified." -ForegroundColor Yellow
+Write-Host "Privileged Brick 1 roles fail closed unless their separate role tokens are configured." -ForegroundColor Yellow
+Write-Host "Real payments remain disabled; only explicit synthetic test payments are implemented." -ForegroundColor Yellow
 Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
 Write-Host ""
 
@@ -28,5 +29,5 @@ if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "node_modules"))) {
 }
 
 $env:PORT = [string]$Port
-& node (Join-Path $ProjectRoot "server.js")
-if ($LASTEXITCODE -ne 0) { throw "OASIS Control Room backend exited with code $LASTEXITCODE" }
+& node (Join-Path $ProjectRoot "brick1-server.js")
+if ($LASTEXITCODE -ne 0) { throw "OASIS + Brick 1 backend exited with code $LASTEXITCODE" }
