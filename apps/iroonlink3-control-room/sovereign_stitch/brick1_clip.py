@@ -28,6 +28,7 @@ AVA_ALLOWED_REQUESTS = {
     "REQUEST_QA",
     "FULFILL",
     "ARCHIVE",
+    "ESCALATE_EXCEPTION",
 }
 AVA_ALLOWED_EXCEPTION_STATES = {
     Brick1ExceptionState.RETRYABLE_EXCEPTION,
@@ -126,13 +127,14 @@ class Brick1Clip:
     ) -> dict[str, Any]:
         if state not in HIGH_RISK_EXCEPTION_STATES:
             raise Brick1Error("state is not a high-risk exception")
-        # AVA may request escalation; the state is not promoted here.
+        # AVA may request escalation, but this contract never promotes the
+        # order into QUARANTINED/RECOVERY/OWNER_REVIEW by itself.
         return self.submit_ava_request(
             Brick1Request(
                 order_id=order_id,
-                action="START_PRODUCTION" if False else "REQUEST_QA",
+                action="ESCALATE_EXCEPTION",
                 correlation_id=correlation_id,
-                payload={"escalation": state.value, "code": code},
+                payload={"requested_state": state.value, "code": code},
             )
         )
 
