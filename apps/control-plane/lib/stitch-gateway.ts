@@ -189,7 +189,8 @@ export async function appendLedger(event: Record<string, unknown>): Promise<void
   try {
     const text = await readFile(ledgerFile, 'utf8');
     const lines = text.trim().split(/\r?\n/).filter(Boolean);
-    if (lines.length) previous = JSON.parse(lines[lines.length - 1]).entry_hash ?? 'GENESIS';
+    const lastLine = lines.at(-1);
+    if (lastLine) previous = JSON.parse(lastLine).entry_hash ?? 'GENESIS';
   } catch {
     // First entry.
   }
