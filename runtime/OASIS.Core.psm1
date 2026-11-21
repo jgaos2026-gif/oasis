@@ -358,7 +358,7 @@ function New-CertifiedCheckpoint {
         if (!$gate.passed) { throw "Triple gate failed for checkpoint section $section" }
         $sectionRecords += [pscustomobject]@{ section=$section; manifest=$expected; gates=$gate }
     }
-    $certificate = [ordered]@{ schema=1; generation=$generation; createdUtc=[DateTime]::UtcNow.ToString('o'); sections=$sectionRecords; status='Certified' }
+    $certificate = [ordered]@{ schema=1; generation=$generation; createdUtc=[DateTime]::UtcNow.ToString('o'); sections=$sectionRecords; status='LocallyAttested' }
     $certificatePath = Join-Path $target 'certificate.json'
     $certificate | ConvertTo-Json -Depth 12 | Set-Content $certificatePath -Encoding utf8
     $attestationPath = New-PhoenixAttestation -Generation $generation -CertificatePath $certificatePath
@@ -1098,7 +1098,7 @@ function Restore-Phoenix {
     if (!(Test-Path -LiteralPath $certificatePath -PathType Leaf)) { throw 'Phoenix denied: checkpoint certificate is missing.' }
     Test-PhoenixAttestation -Generation $Generation -CertificatePath $certificatePath | Out-Null
     $certificate = Get-Content -LiteralPath $certificatePath -Raw | ConvertFrom-Json
-    if ($certificate.generation -ne $Generation -or $certificate.status -ne 'Certified') {
+    if ($certificate.generation -ne $Generation -or $certificate.status -ne 'LocallyAttested') {
         throw 'Phoenix denied: checkpoint certificate identity/status mismatch.'
     }
     $allowedSections = @('Runtime','Config','Contracts')
