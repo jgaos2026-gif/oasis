@@ -12,7 +12,7 @@ if (!(Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget missing
 @('Microsoft.PowerShell','Microsoft.VisualStudioCode','Git.Git','Python.Python.3.14','OpenJS.NodeJS.LTS') | ForEach-Object { Install-Package $_ }
 New-Item -ItemType Directory -Path $Workspace -Force | Out-Null
 $tooling = Join-Path $Workspace 'tooling'; New-Item -ItemType Directory -Path $tooling -Force | Out-Null
-foreach ($cmd in @('git','python','node','npm','code')) { if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd not visible. Reopen PowerShell and rerun." } }
+foreach ($cmd in @('pwsh','git','python','node','npm','code')) { if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd not visible. Reopen PowerShell and rerun." } }
 $nodeMajor = [int]((& node -p "process.versions.node.split('.')[0]"))
 if ($nodeMajor -lt 20) { throw 'Node.js 20+ required by Supabase CLI.' }
 foreach ($ext in @('ms-vscode.powershell','ms-python.python','ms-python.vscode-pylance','bradlc.vscode-tailwindcss')) { & code --install-extension $ext --force; if ($LASTEXITCODE -ne 0) { throw "VS Code extension failed: $ext" } }
