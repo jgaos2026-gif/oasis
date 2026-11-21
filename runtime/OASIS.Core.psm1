@@ -1009,7 +1009,7 @@ function Restore-Phoenix {
         if (!(Test-Path -LiteralPath $latestPath -PathType Leaf)) { throw 'Phoenix denied: no LATEST checkpoint pointer exists.' }
         $Generation = (Get-Content -LiteralPath $latestPath -Raw).Trim()
     }
-    if ($Generation -notmatch '^\d{8}T\d{9}fffZ { throw 'Phoenix denied: invalid checkpoint generation identifier.' }
+    if ($Generation -notmatch '^\d{8}T\d{9}Z$') { throw 'Phoenix denied: invalid checkpoint generation identifier.' }
     $checkpointRoot = Join-Path $root 'checkpoints'
     $checkpoint = Join-Path $checkpointRoot $Generation
     if (!(Test-Path -LiteralPath $checkpoint -PathType Container)) { throw 'Phoenix denied: checkpoint generation does not exist.' }
