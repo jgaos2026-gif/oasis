@@ -175,12 +175,12 @@ $checks = [ordered]@{
     Supabase = [bool](Get-Command supabase -ErrorAction SilentlyContinue)
     PatrolTask = if ($RegisterScheduledTasks) { [bool](Get-ScheduledTask -TaskName 'OASIS-IronLink3-Patrol' -ErrorAction SilentlyContinue) } else { 'Not requested' }
     ControlRoomTask = if ($RegisterScheduledTasks) { [bool](Get-ScheduledTask -TaskName 'OASIS-Control-Room' -ErrorAction SilentlyContinue) } else { 'Not requested' }
-    CertifiedCheckpoint = Test-Path "$InstallRoot\checkpoints\$generation\certificate.json"
+    LocallyAttestedCheckpoint = Test-Path "$InstallRoot\checkpoints\$generation\certificate.json"
     BraidRoot = Test-Path $ExternalBraidPath
 }
 $checks.GetEnumerator() | Format-Table Name,Value -AutoSize
 if (@($checks.Values | Where-Object { !$_ }).Count) { Write-Warning 'One or more tool checks need attention. Core OASIS files and logs remain installed; review the table above.' }
 Write-Host "`nInstalled. Open a new terminal and run: oasisctl status" -ForegroundColor Green
 Write-Host 'Control Room: http://127.0.0.1:7888/'
-Write-Host "Certified generation: $generation"
+Write-Host "Locally attested generation: $generation"
 Write-Host "Braid storage: $ExternalBraidPath"
