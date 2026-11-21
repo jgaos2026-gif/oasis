@@ -11,7 +11,7 @@ It implements the named OASIS roles as Windows automation:
 - **Memory Braid (identifier pending registry reconciliation)** — current tier display and storage paths are a policy view; automatic HOT/WARM/COLD workload migration is not implemented or performance-validated.
 - **Resource observation** — current physical-memory pressure classification; no validated system-wide RAM governor or freeze-prevention claim.
 - **Phoenix recovery prototype** — operator-triggered restore from locally hash-checked checkpoints; checkpoint authenticity is not independently signed or witnessed.
-- **Node Brigades** — Hunter, Watchdog, Anchor, Cleaner, Cooler, Verification, Validation, and Certification roles.
+- **Node Brigades** — named software roles in the prototype; their labels do not imply independent agents, separate identities, or external certification.
 - **One Control Room** — loopback-only interactive command, topology, pressure, proof, and recovery console at `http://127.0.0.1:7888/`.
 
 ## One-command install
@@ -136,13 +136,13 @@ Run a single command to:
 - Build a USB seed bundle
 - Run readiness checks
 - Run one-system and topology proof checks
-- Emit a signed deployment report JSON under `state/`
+- Emit a local readiness and hash-evidence report JSON under `state/`
 
 ```powershell
 oasisctl deploy E:\ OASIS-TreeSeed include-dist
 ```
 
-You can also run it without USB seeding to only generate a signed readiness/proof report:
+You can also run it without USB seeding to generate a local readiness and hash-evidence report:
 
 ```powershell
 oasisctl deploy
@@ -208,7 +208,7 @@ Verification writes an attestation file under that node's `attestations` folder 
 
 ### Export proof bundles
 
-Export current trust evidence (ledger heads, checkpoint certificate hash, contract hash, node state):
+Export current local evidence context (ledger heads, checkpoint certificate hash, contract hash, node state):
 
 ```powershell
 oasisctl braid-proof Pixel8
@@ -250,13 +250,13 @@ oasisctl phoenix setback
 oasisctl phoenix full
 ```
 
-`full` restores only the OASIS foundation from a certified checkpoint. It does not reset Windows or erase personal files. Windows System Restore remains a separate, human-approved recovery layer.
+`full` restores only the OASIS foundation from a locally hash-checked checkpoint. The certificate is stored beside the checkpoint and is not independently authenticated, so it does not protect against an attacker who can rewrite the checkpoint and certificate together. It does not reset Windows or erase personal files. Windows System Restore remains a separate, human-approved recovery layer.
 
 ## Security boundary
 
 “Offensive measures” means defensive threat hunting, containment, evidence capture, and hardening. This package does not attack other computers, persist in third-party systems, or purge evidence automatically.
 
-Suspected drift is copied into evidence quarantine, recorded in the no-trust ledger, and held. A repair requires Verification, Validation, and Certification to agree on the same generation and SHA-256 manifest. Microsoft Defender remains the malware authority.
+Suspected drift is copied to an evidence folder and recorded in the local hash-chain ledger; the original is not isolated by this copy. Verification, validation, and certification are repeated checks in the same runtime, not independent witnesses. Microsoft Defender remains the malware authority.
 
 ## Supabase
 
