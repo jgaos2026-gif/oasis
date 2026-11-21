@@ -1,7 +1,8 @@
 BeforeAll { $root = Split-Path -Parent $PSScriptRoot; $module = Join-Path $root 'runtime/OASIS.Core.psm1'; $installer = Join-Path $root 'Install-OASIS-Pavilion.ps1'; Import-Module $module -Force }
 Describe 'PowerShell syntax' {
  It 'parses core module' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile($module,[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
- It 'parses installer' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile($installer,[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
+ It 'parses legacy installer' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile($installer,[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
+ It 'parses non-elevated user installer' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'Install-OASIS-User.ps1'),[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
  It 'parses development bootstrap' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools/Install-JGADevStack.ps1'),[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
 }
 Describe 'Phoenix generation validation format' {
@@ -105,5 +106,17 @@ Describe 'VS Code workspace configuration' {
         { Get-Content $settingsPath -Raw | ConvertFrom-Json } | Should -Not -Throw
         { Get-Content $extensionsPath -Raw | ConvertFrom-Json } | Should -Not -Throw
         (Get-Content $settingsPath -Raw | ConvertFrom-Json).'terminal.integrated.defaultProfile.windows' | Should -Be 'PowerShell 7'
+    }
+}
+
+Describe 'Safe user installer boundaries' {
+    It 'does not require elevation or invoke machine-wide security and task changes' {
+        $source = Get-Content (Join-Path $root 'Install-OASIS-User.ps1') -Raw
+        $source | Should -Not -Match '(?m)^#Requires\s+-RunAsAdministrator'
+        $source | Should -Not -Match 'Register-ScheduledTask|Set-MpPreference|Enable-ComputerRestore|SetEnvironmentVariable\([^\r\n]*Machine'
+    }
+    It 'restricts install path to the current user profile' {
+        $source = Get-Content (Join-Path $root 'Install-OASIS-User.ps1') -Raw
+        $source | Should -Match 'StartsWith\(\$homePath'
     }
 }
