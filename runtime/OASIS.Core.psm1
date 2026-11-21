@@ -1085,7 +1085,7 @@ function Get-BraidItem {
 function Restore-Phoenix {
     [CmdletBinding(SupportsShouldProcess,ConfirmImpact='High')]
     param(
-        [ValidateSet('Sectional','Setback','Full')][string]$Mode,
+        [Parameter(Mandatory)][ValidateSet('Sectional','Setback','Full')][string]$Mode,
         [ValidateSet('Runtime','Config','Contracts')][string]$Section,
         [string]$Generation
     )
@@ -1108,6 +1108,7 @@ function Restore-Phoenix {
     }
     $allowedSections = @('Runtime','Config','Contracts')
     $certificateSections = @($certificate.sections | ForEach-Object { [string]$_.section })
+    if ($certificateSections.Count -ne @($certificateSections | Select-Object -Unique).Count) { throw 'Phoenix denied: duplicate section records in checkpoint certificate.' }
     if ($certificateSections.Count -eq 0 -or @($certificateSections | Where-Object { $_ -notin $allowedSections }).Count -gt 0) {
         throw 'Phoenix denied: checkpoint contains an unknown or empty section set.'
     }
@@ -1115,6 +1116,15 @@ function Restore-Phoenix {
         if (!$Section) { throw 'Sectional mode requires -Section.' }
         @($Section)
     } else { $certificateSections }
+    foreach ($preflightName in $sections) {
+        if ($preflightName -notin $allowedSections) { throw "Phoenix denied: section '$preflightName' is not an allowed restore target." }
+        $preflightRecord = @($certificate.sections | Where-Object section -eq $preflightName)[0]
+        if (!$preflightRecord -or @($preflightRecord.manifest).Count -eq 0) { throw "Phoenix denied: $preflightName has no valid manifest." }
+        $preflightSource = Join-Path $checkpoint $preflightName
+        if (!(Test-Path -LiteralPath $preflightSource -PathType Container)) { throw "Phoenix denied: checkpoint section $preflightName is missing." }
+        $preflightGate = Test-TripleGate -Path $preflightSource -Expected @($preflightRecord.manifest)
+        if (!$preflightGate.passed) { throw "Phoenix denied: preflight integrity check failed for $preflightName. No live sections were changed." }
+    }
     $completed = @()
     foreach ($name in $sections) {
         if ($name -notin $allowedSections) { throw "Phoenix denied: section '$name' is not an allowed restore target." }
