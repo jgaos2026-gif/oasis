@@ -18,7 +18,7 @@ jobs:
       - name: Run isolated OASIS installer smoke test
         shell: pwsh
         run: |
-          $installRoot = Join-Path $env:RUNNER_TEMP 'OASIS-Smoke'
+          $installRoot = Join-Path $HOME 'OASIS-Smoke'
           & .\Install-OASIS-User.ps1 -InstallRoot $installRoot
           if (!(Test-Path (Join-Path $installRoot 'checkpoints/LATEST'))) { throw 'Installer did not create a checkpoint pointer.' }
           $generation = (Get-Content (Join-Path $installRoot 'checkpoints/LATEST') -Raw).Trim()
