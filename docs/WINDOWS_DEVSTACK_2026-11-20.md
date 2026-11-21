@@ -34,3 +34,5 @@ Supabase service-role credentials are read only from `OASIS_SUPABASE_SERVICE_ROL
 The Supabase migration set is applied in CI against PostgreSQL 15. The hardening migration makes `root_path` nullable so the client can stop transmitting local filesystem paths, bounds memory telemetry, restricts table grants to `service_role`, and blocks UPDATE/DELETE on `oasis_events`. CI verifies that the migrations apply, RLS is enabled, and an event update is rejected.
 
 Hosted Supabase deployment is still a separate authenticated operation. Do not paste a service-role key into chat or commit it. Set `OASIS_SUPABASE_SERVICE_ROLE_KEY` in the local user environment or a secret manager. The project URL must be HTTPS outside localhost.
+## VS Code workspace
+Open the cloned OASIS folder with `code .`. The checked-in `.vscode` settings select PowerShell 7 as the integrated terminal, add the project-scoped Supabase CLI directory to the VS Code terminal PATH, and recommend the PowerShell/Python extensions. The settings are workspace-scoped; they do not change the machine-wide PATH.
