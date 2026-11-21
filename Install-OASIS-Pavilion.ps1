@@ -103,6 +103,7 @@ if ($ThinkTankBraidPath) {
 }
 
 if ($RegisterScheduledTasks) {
+    [Environment]::SetEnvironmentVariable('OASIS_ROOT',$InstallRoot,'Machine') # SYSTEM tasks require machine scope.
     Write-Stage 'Scheduled patrols'
     $pwsh = "$env:ProgramFiles\PowerShell\7\pwsh.exe"
     if (!(Test-Path $pwsh)) { $pwsh = (Get-Command powershell.exe).Source }
