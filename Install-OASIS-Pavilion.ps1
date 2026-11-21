@@ -102,6 +102,9 @@ if ($ThinkTankBraidPath) {
     Write-Host "ThinkTank link ready: $($federation.remote.crossingRoot)"
 }
 
+$pwsh = Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe'
+if (!(Test-Path $pwsh)) { $pwsh = (Get-Command pwsh -ErrorAction Stop).Source }
+
 if ($RegisterScheduledTasks) {
     [Environment]::SetEnvironmentVariable('OASIS_ROOT',$InstallRoot,'Machine') # SYSTEM tasks require machine scope.
     Write-Stage 'Scheduled patrols'
