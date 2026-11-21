@@ -25,6 +25,16 @@ jobs:
           $certificate = Join-Path $installRoot "checkpoints/$generation/certificate.json"
           Import-Module (Join-Path $installRoot 'runtime/OASIS.Core.psm1') -Force
           Test-PhoenixAttestation -Generation $generation -CertificatePath $certificate | Out-Null
+          $restoreResult = Restore-Phoenix -Mode Sectional -Section Config -Generation $generation -Confirm:$false
+          if ($restoreResult.status -ne 'RestoredAndLocallyVerified') { throw 'Phoenix sectional restore did not complete and verify.' }
+          $configFile = Get-ChildItem -LiteralPath (Join-Path $installRoot 'config') -File -Recurse | Select-Object -First 1
+          $beforeHash = (Get-FileHash -LiteralPath $configFile.FullName -Algorithm SHA256).Hash
+          Add-Content -LiteralPath $certificate -Value 'tamper'
+          $tamperRejected = $false
+          try { Restore-Phoenix -Mode Sectional -Section Config -Generation $generation -Confirm:$false | Out-Null } catch { $tamperRejected = $true }
+          if (!$tamperRejected) { throw 'Phoenix accepted a tampered checkpoint certificate.' }
+          $afterHash = (Get-FileHash -LiteralPath $configFile.FullName -Algorithm SHA256).Hash
+          if ($beforeHash -ne $afterHash) { throw 'Failed Phoenix restore changed live configuration.' }
           if (!(Test-Path (Join-Path $installRoot 'runtime/oasisctl.ps1'))) { throw 'OASIS runtime CLI was not installed.' }
           Write-Host "Installer smoke test passed for generation $generation"
       - name: Run PSScriptAnalyzer
