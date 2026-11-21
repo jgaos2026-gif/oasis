@@ -246,7 +246,7 @@ function Get-FileManifest {
     if ($reparsePoints.Count -gt 0) { throw 'Manifest denied: symbolic links and reparse points are not permitted in protected sections.' }
     $items | Where-Object { !$_.PSIsContainer } | Sort-Object FullName | ForEach-Object {
         $relative = $_.FullName.Substring($resolved.Length).TrimStart([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)
-        if ([IO.Path]::IsPathRooted($relative) -or $relative -split '[\\/]' -contains '..') { throw 'Manifest denied: unsafe relative path.' }
+        if ([IO.Path]::IsPathRooted($relative) -or (@($relative -split '[\\/]') -contains '..')) { throw 'Manifest denied: unsafe relative path.' }
         [pscustomobject]@{
             relativePath = $relative
             length = $_.Length
