@@ -286,7 +286,7 @@ function Initialize-PhoenixTrust {
         $acl.SetAccessRuleProtection($true,$false)
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
         foreach ($sid in @($identity,[Security.Principal.SecurityIdentifier]::new('S-1-5-18'),[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) {
-            $rule = New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')
+            $rule = [Security.AccessControl.FileSystemAccessRule]::new($sid,[Security.AccessControl.FileSystemRights]::FullControl,[Security.AccessControl.AccessControlType]::Allow)
             $acl.AddAccessRule($rule)
         }
         Set-Acl -LiteralPath $keyPath -AclObject $acl
