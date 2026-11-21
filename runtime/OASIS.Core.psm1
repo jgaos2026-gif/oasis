@@ -185,7 +185,7 @@ function Write-SupabaseStatusSnapshot {
     $snapshot = Get-SupabaseSnapshot
     $payload = [ordered]@{
         machine_name = $snapshot.machineName
-        root_path = $snapshot.rootPath
+        root_path = $null # Never transmit the local filesystem path to hosted Supabase.
         collected_utc = $snapshot.collectedUtc
         memory_used_percent = $snapshot.memory.usedPercent
         memory_state = $snapshot.memory.state
