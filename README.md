@@ -6,7 +6,7 @@ It implements the named OASIS roles as Windows automation:
 
 - **IronLink3** — local heartbeat and health transport.
 - **SB688 Guardian** — Microsoft Defender and protected-file integrity patrol.
-- **SB689 Stitchbridge** — the only governed crossing between the two sovereign patrol domains.
+- **SB689 Admission and Verification Gate** — validates identity, scope, policy, freshness, and authorization before a governed crossing. **Stitchbridge** is the unnumbered crossing interface, not the SB689 component identity.
 - **SB670 Ledger** — append-only, hash-chained JSONL evidence.
 - **Memory Braid (identifier pending registry reconciliation)** — current tier display and storage paths are a policy view; automatic HOT/WARM/COLD workload migration is not implemented or performance-validated.
 - **Resource observation** — simple free-physical-memory threshold indicator; no commit/page-fault/disk-pressure diagnosis, validated system-wide RAM governor, or freeze-prevention claim.
