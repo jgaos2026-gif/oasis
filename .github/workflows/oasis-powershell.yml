@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         run: |
           $installRoot = Join-Path $env:RUNNER_TEMP 'OASIS-Smoke'
-          & .\Install-OASIS-Pavilion.ps1 -InstallRoot $installRoot -SkipToolInstall
+          & .\Install-OASIS-User.ps1 -InstallRoot $installRoot
           if (!(Test-Path (Join-Path $installRoot 'checkpoints/LATEST'))) { throw 'Installer did not create a checkpoint pointer.' }
           $generation = (Get-Content (Join-Path $installRoot 'checkpoints/LATEST') -Raw).Trim()
           $certificate = Join-Path $installRoot "checkpoints/$generation/certificate.json"
