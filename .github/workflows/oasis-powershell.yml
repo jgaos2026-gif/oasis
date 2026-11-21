@@ -20,3 +20,51 @@ jobs:
         run: |
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
           @('./runtime/OASIS.Core.psm1','./Install-OASIS-Pavilion.ps1','./tools/Install-JGADevStack.ps1') | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Severity Error,Warning }
+  supabase-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Prepare Supabase role compatibility
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE service_role; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_user::text $$;
+          SQL
+      - name: Apply every Supabase migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for file in supabase/migrations/*.sql; do
+            echo "Applying $file"
+            psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Verify append-only event guard and RLS
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "INSERT INTO public.oasis_events(machine_name,domain,event_name,payload) VALUES ('ci','Guardian','migration_test','{}'::jsonb)"
+          if psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "UPDATE public.oasis_events SET event_name='tampered' WHERE machine_name='ci'"; then
+            echo 'Append-only guard failed to reject UPDATE'; exit 1
+          else
+            echo 'Append-only guard correctly rejected UPDATE'
+          fi
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO $$ BEGIN IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_status'::regclass) THEN RAISE EXCEPTION 'RLS not enabled'; END IF; IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_events'::regclass) THEN RAISE EXCEPTION 'RLS not enabled'; END IF; END $$;"
