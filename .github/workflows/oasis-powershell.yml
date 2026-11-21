@@ -1,0 +1,97 @@
+name: OASIS PowerShell validation
+on:
+  push:
+    branches: [repair/verified-baseline-2026-11-20]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pester
+        shell: pwsh
+        run: Install-Module Pester -MinimumVersion 5.6.1 -Scope CurrentUser -Force -SkipPublisherCheck
+      - name: Parse and test PowerShell
+        shell: pwsh
+        run: Invoke-Pester ./tests/OASIS.Static.Tests.ps1 -Output Detailed
+      - name: Run isolated OASIS installer smoke test
+        shell: pwsh
+        run: |
+          $installRoot = Join-Path $HOME 'OASIS-Smoke'
+          & .\Install-OASIS-User.ps1 -InstallRoot $installRoot
+          if (!(Test-Path (Join-Path $installRoot 'checkpoints/LATEST'))) { throw 'Installer did not create a checkpoint pointer.' }
+          $generation = (Get-Content (Join-Path $installRoot 'checkpoints/LATEST') -Raw).Trim()
+          $certificate = Join-Path $installRoot "checkpoints/$generation/certificate.json"
+          Import-Module (Join-Path $installRoot 'runtime/OASIS.Core.psm1') -Force
+          Test-PhoenixAttestation -Generation $generation -CertificatePath $certificate | Out-Null
+          $restoreResult = Restore-Phoenix -Mode Sectional -Section Config -Generation $generation -Confirm:$false
+          if ($restoreResult.status -ne 'RestoredAndLocallyVerified') { throw 'Phoenix sectional restore did not complete and verify.' }
+          $configFile = Get-ChildItem -LiteralPath (Join-Path $installRoot 'config') -File -Recurse | Select-Object -First 1
+          $beforeHash = (Get-FileHash -LiteralPath $configFile.FullName -Algorithm SHA256).Hash
+          Add-Content -LiteralPath $certificate -Value 'tamper'
+          $tamperRejected = $false
+          try { Restore-Phoenix -Mode Sectional -Section Config -Generation $generation -Confirm:$false | Out-Null } catch { $tamperRejected = $true }
+          if (!$tamperRejected) { throw 'Phoenix accepted a tampered checkpoint certificate.' }
+          $afterHash = (Get-FileHash -LiteralPath $configFile.FullName -Algorithm SHA256).Hash
+          if ($beforeHash -ne $afterHash) { throw 'Failed Phoenix restore changed live configuration.' }
+          if (!(Test-Path (Join-Path $installRoot 'runtime/oasisctl.ps1'))) { throw 'OASIS runtime CLI was not installed.' }
+          Write-Host "Installer smoke test passed for generation $generation"
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          @('./runtime/OASIS.Core.psm1','./Install-OASIS-Pavilion.ps1','./tools/Install-JGADevStack.ps1') | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Severity Error,Warning }
+  supabase-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Prepare Supabase role compatibility
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          DO $$ BEGIN CREATE ROLE service_role; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_user::text $$;
+          SQL
+      - name: Apply every Supabase migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for file in supabase/migrations/*.sql; do
+            echo "Applying $file"
+            psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Verify append-only event guard and RLS
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "INSERT INTO public.oasis_events(machine_name,domain,event_name,payload) VALUES ('ci','Guardian','migration_test','{}'::jsonb)"
+          if psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "UPDATE public.oasis_events SET event_name='tampered' WHERE machine_name='ci'"; then
+            echo 'Append-only guard failed to reject UPDATE'; exit 1
+          else
+            echo 'Append-only guard correctly rejected UPDATE'
+          fi
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_status'::regclass) THEN RAISE EXCEPTION 'RLS not enabled on oasis_status'; END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_events'::regclass) THEN RAISE EXCEPTION 'RLS not enabled on oasis_events'; END IF;
+          END $$;
+          SQL

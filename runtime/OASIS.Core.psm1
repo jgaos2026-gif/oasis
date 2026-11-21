@@ -93,22 +93,25 @@ function Get-ObjectPropertyValue {
 function Get-SupabaseSettings {
     $config = Get-OasisConfig
     $supabase = if ($config.supabase) { $config.supabase } else { [pscustomobject]@{} }
-
     $projectRef = if ($env:OASIS_SUPABASE_PROJECT_REF) { $env:OASIS_SUPABASE_PROJECT_REF } else { Get-ObjectPropertyValue $supabase 'projectRef' }
     $projectUrl = Get-ObjectPropertyValue $supabase 'projectUrl'
     $url = if ($env:OASIS_SUPABASE_URL) { $env:OASIS_SUPABASE_URL } elseif ($projectRef) { "https://$projectRef.supabase.co" } elseif ($projectUrl) { $projectUrl } else { $null }
     if (!$url) { return $null }
-
+    $uri = $null
+    if (![Uri]::TryCreate([string]$url,[UriKind]::Absolute,[ref]$uri) -or ($uri.Scheme -ne 'https' -and $uri.Host -notin @('localhost','127.0.0.1','::1'))) { throw 'Supabase URL must use HTTPS, except for localhost development.' }
+    foreach ($tableName in @((Get-ObjectPropertyValue $supabase 'statusTable'),(Get-ObjectPropertyValue $supabase 'eventTable'))) {
+        if ($tableName -and [string]$tableName -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { throw 'Supabase table names must be simple SQL identifiers.' }
+    }
     [pscustomobject]@{
         url = $url.TrimEnd('/')
         projectRef = $projectRef
-        schema = (Get-ObjectPropertyValue $supabase 'schema') ? (Get-ObjectPropertyValue $supabase 'schema') : 'public'
-        statusTable = (Get-ObjectPropertyValue $supabase 'statusTable') ? (Get-ObjectPropertyValue $supabase 'statusTable') : 'oasis_status'
-        eventTable = (Get-ObjectPropertyValue $supabase 'eventTable') ? (Get-ObjectPropertyValue $supabase 'eventTable') : 'oasis_events'
+        schema = if (Get-ObjectPropertyValue $supabase 'schema') { Get-ObjectPropertyValue $supabase 'schema' } else { 'public' }
+        statusTable = if (Get-ObjectPropertyValue $supabase 'statusTable') { Get-ObjectPropertyValue $supabase 'statusTable' } else { 'oasis_status' }
+        eventTable = if (Get-ObjectPropertyValue $supabase 'eventTable') { Get-ObjectPropertyValue $supabase 'eventTable' } else { 'oasis_events' }
         autoStartLocalStack = [bool](Get-ObjectPropertyValue $supabase 'autoStartLocalStack')
         autoPublishStatus = if ((Get-ObjectPropertyValue $supabase 'autoPublishStatus') -ne $null) { [bool](Get-ObjectPropertyValue $supabase 'autoPublishStatus') } else { $false }
         anonKey = if ($env:OASIS_SUPABASE_ANON_KEY) { $env:OASIS_SUPABASE_ANON_KEY } else { Get-ObjectPropertyValue $supabase 'anonKey' }
-        serviceRoleKey = if ($env:OASIS_SUPABASE_SERVICE_ROLE_KEY) { $env:OASIS_SUPABASE_SERVICE_ROLE_KEY } else { Get-ObjectPropertyValue $supabase 'serviceRoleKey' }
+        serviceRoleKey = $env:OASIS_SUPABASE_SERVICE_ROLE_KEY
     }
 }
 
@@ -147,7 +150,7 @@ function Test-SupabaseLive {
         return [pscustomobject]@{ connected = $false; reason = 'Supabase URL is not configured.' }
     }
 
-    $probeKey = if ($settings.anonKey) { $settings.anonKey } elseif ($settings.serviceRoleKey) { $settings.serviceRoleKey } else { $null }
+    $probeKey = $settings.anonKey
     if (!$probeKey) {
         return [pscustomobject]@{ connected = $false; reason = 'Supabase key is not configured.'; endpoint = "$($settings.url)/auth/v1/health" }
     }
@@ -182,7 +185,7 @@ function Write-SupabaseStatusSnapshot {
     $snapshot = Get-SupabaseSnapshot
     $payload = [ordered]@{
         machine_name = $snapshot.machineName
-        root_path = $snapshot.rootPath
+        root_path = $null # Never transmit the local filesystem path to hosted Supabase.
         collected_utc = $snapshot.collectedUtc
         memory_used_percent = $snapshot.memory.usedPercent
         memory_state = $snapshot.memory.state
@@ -237,12 +240,17 @@ function Write-NoTrustLedger {
 
 function Get-FileManifest {
     param([Parameter(Mandatory)][string]$Path)
-    $resolved = (Resolve-Path $Path).Path
-    Get-ChildItem $resolved -File -Recurse | Sort-Object FullName | ForEach-Object {
+    $resolved = (Resolve-Path -LiteralPath $Path).Path
+    $items = @(Get-ChildItem -LiteralPath $resolved -Force -Recurse)
+    $reparsePoints = @($items | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 })
+    if ($reparsePoints.Count -gt 0) { throw 'Manifest denied: symbolic links and reparse points are not permitted in protected sections.' }
+    $items | Where-Object { !$_.PSIsContainer } | Sort-Object FullName | ForEach-Object {
+        $relative = $_.FullName.Substring($resolved.Length).TrimStart([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)
+        if ([IO.Path]::IsPathRooted($relative) -or (@($relative -split '[\\/]') -contains '..')) { throw 'Manifest denied: unsafe relative path.' }
         [pscustomobject]@{
-            relativePath = $_.FullName.Substring($resolved.Length).TrimStart('\')
+            relativePath = $relative
             length = $_.Length
-            sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     }
 }
@@ -261,10 +269,86 @@ function Test-TripleGate {
     [pscustomobject]@{ verification=$verification; validation=$validation; certification=$certification; passed=($verification -and $validation -and $certification) }
 }
 
+function Get-PhoenixTrustKeyPath {
+    if ($env:OASIS_PHOENIX_TRUST_KEY) { return $env:OASIS_PHOENIX_TRUST_KEY }
+    Join-Path $env:ProgramData 'JGA\OASIS\trust\phoenix.key'
+}
+
+function Initialize-PhoenixTrust {
+    [CmdletBinding()]
+    param()
+    $keyPath = Get-PhoenixTrustKeyPath
+    if (Test-Path -LiteralPath $keyPath -PathType Leaf) {
+        $existing = [IO.File]::ReadAllBytes($keyPath)
+        if ($existing.Length -ne 32) { throw 'Phoenix trust key exists but is invalid. Refusing automatic replacement.' }
+        return [pscustomobject]@{ initialized=$false; keyPath=$keyPath; reason='Existing key preserved' }
+    }
+    $parent = Split-Path -Parent $keyPath
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    $key = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($key) } finally { $rng.Dispose() }
+    [IO.File]::WriteAllBytes($keyPath,$key)
+    if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+        $acl = New-Object Security.AccessControl.FileSecurity
+        $acl.SetAccessRuleProtection($true,$false)
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        foreach ($sid in @($identity,[Security.Principal.SecurityIdentifier]::new('S-1-5-18'),[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) {
+            $rule = [Security.AccessControl.FileSystemAccessRule]::new($sid,[Security.AccessControl.FileSystemRights]::FullControl,[Security.AccessControl.AccessControlType]::Allow)
+            $acl.AddAccessRule($rule)
+        }
+        Set-Acl -LiteralPath $keyPath -AclObject $acl
+    }
+    [pscustomobject]@{ initialized=$true; keyPath=$keyPath; reason='Machine-local HMAC trust anchor created' }
+}
+
+function Get-PhoenixAttestationPath {
+    param([Parameter(Mandatory)][string]$Generation)
+    $keyPath = Get-PhoenixTrustKeyPath
+    Join-Path (Join-Path (Split-Path -Parent $keyPath) 'attestations') "$Generation.hmac.json"
+}
+
+function New-PhoenixAttestation {
+    param([Parameter(Mandatory)][string]$Generation,[Parameter(Mandatory)][string]$CertificatePath)
+    $keyPath = Get-PhoenixTrustKeyPath
+    if (!(Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Phoenix trust key is missing. Initialize trust before creating checkpoints.' }
+    $key = [IO.File]::ReadAllBytes($keyPath)
+    if ($key.Length -ne 32) { throw 'Phoenix trust key is invalid.' }
+    $bytes = [IO.File]::ReadAllBytes($CertificatePath)
+    $hmac = [Security.Cryptography.HMACSHA256]::new($key)
+    try { $signature = ([BitConverter]::ToString($hmac.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() } finally { $hmac.Dispose() }
+    $path = Get-PhoenixAttestationPath -Generation $Generation
+    New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+    [ordered]@{ schema=1; generation=$Generation; algorithm='HMAC-SHA256'; signature=$signature; createdUtc=[DateTime]::UtcNow.ToString('o') } |
+        ConvertTo-Json -Compress | Set-Content -LiteralPath $path -Encoding utf8
+    $path
+}
+
+function Test-PhoenixAttestation {
+    param([Parameter(Mandatory)][string]$Generation,[Parameter(Mandatory)][string]$CertificatePath)
+    $keyPath = Get-PhoenixTrustKeyPath
+    $attestationPath = Get-PhoenixAttestationPath -Generation $Generation
+    if (!(Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Phoenix denied: external trust key is missing.' }
+    if (!(Test-Path -LiteralPath $attestationPath -PathType Leaf)) { throw 'Phoenix denied: detached checkpoint attestation is missing.' }
+    $attestation = Get-Content -LiteralPath $attestationPath -Raw | ConvertFrom-Json
+    if ($attestation.generation -ne $Generation -or $attestation.algorithm -ne 'HMAC-SHA256') { throw 'Phoenix denied: attestation identity or algorithm mismatch.' }
+    $key = [IO.File]::ReadAllBytes($keyPath)
+    if ($key.Length -ne 32) { throw 'Phoenix denied: trust key has invalid length.' }
+    $bytes = [IO.File]::ReadAllBytes($CertificatePath)
+    $hmac = [Security.Cryptography.HMACSHA256]::new($key)
+    try { $expected = ([BitConverter]::ToString($hmac.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() } finally { $hmac.Dispose() }
+    if (![string]::Equals($expected,[string]$attestation.signature,[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Phoenix denied: checkpoint attestation verification failed.'
+    }
+    $true
+}
+
 function New-CertifiedCheckpoint {
     [CmdletBinding()]
     param([string[]]$Sections = @('Runtime','Config','Contracts'))
     $root = Get-OasisRoot
+    $trustKeyPath = Get-PhoenixTrustKeyPath
+    if (!(Test-Path -LiteralPath $trustKeyPath -PathType Leaf)) { throw 'Phoenix trust is not initialized. Run Initialize-PhoenixTrust first.' }
     $generation = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
     $target = Join-Path $root "checkpoints\$generation"
     New-Item $target -ItemType Directory -Force | Out-Null
@@ -279,10 +363,12 @@ function New-CertifiedCheckpoint {
         if (!$gate.passed) { throw "Triple gate failed for checkpoint section $section" }
         $sectionRecords += [pscustomobject]@{ section=$section; manifest=$expected; gates=$gate }
     }
-    $certificate = [ordered]@{ schema=1; generation=$generation; createdUtc=[DateTime]::UtcNow.ToString('o'); sections=$sectionRecords; status='Certified' }
-    $certificate | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $target 'certificate.json') -Encoding utf8
+    $certificate = [ordered]@{ schema=1; generation=$generation; createdUtc=[DateTime]::UtcNow.ToString('o'); sections=$sectionRecords; status='LocallyAttested' }
+    $certificatePath = Join-Path $target 'certificate.json'
+    $certificate | ConvertTo-Json -Depth 12 | Set-Content $certificatePath -Encoding utf8
+    $attestationPath = New-PhoenixAttestation -Generation $generation -CertificatePath $certificatePath
     Set-Content (Join-Path $root 'checkpoints\LATEST') $generation -Encoding ascii
-    Write-NoTrustLedger -Domain Phoenix -Event 'CheckpointCertified' -Data @{generation=$generation; sections=$Sections} | Out-Null
+    Write-NoTrustLedger -Domain Phoenix -Event 'CheckpointAttested' -Data @{generation=$generation; sections=$Sections; attestation=$attestationPath; independentWitness=$false} | Out-Null
     $generation
 }
 
@@ -297,15 +383,13 @@ function Get-MemoryState {
 }
 
 function Invoke-ControlledCacheCleanup {
+    # Observe-only by design. Automatic deletion under memory pressure is disabled.
+    # Cache candidates are reported for an explicit, separately approved maintenance action.
     $cfg = Get-OasisConfig
     $cache = Join-Path (Get-OasisRoot) 'braid\cache'
     $cutoff = (Get-Date).AddHours(-[double]$cfg.retention.managedCacheHours)
-    $removed = 0
-    Get-ChildItem $cache -File -Recurse -ErrorAction SilentlyContinue | Where-Object LastWriteTime -lt $cutoff | ForEach-Object {
-        Remove-Item $_.FullName -Force
-        $removed++
-    }
-    $removed
+    $candidates = @(Get-ChildItem $cache -File -Recurse -ErrorAction SilentlyContinue | Where-Object LastWriteTime -lt $cutoff)
+    [pscustomobject]@{ removed = 0; candidates = $candidates.Count; mode = 'ObserveOnly'; policy = 'No automatic deletion' }
 }
 
 function Invoke-GuardianPatrol {
@@ -342,10 +426,10 @@ function Invoke-GuardianPatrol {
 function Invoke-SentinelPatrol {
     $root = Get-OasisRoot
     $memory = Get-MemoryState
-    $cleaned = 0
-    if ($memory.state -in @('Danger','Critical')) { $cleaned = Invoke-ControlledCacheCleanup }
+    $cleanup = [pscustomobject]@{ removed = 0; candidates = 0; mode = 'ObserveOnly'; policy = 'No automatic deletion' }
+    if ($memory.state -in @('Danger','Critical')) { $cleanup = Invoke-ControlledCacheCleanup }
     $volumes = @(Get-Volume | Where-Object DriveLetter | Select-Object DriveLetter,FileSystemLabel,HealthStatus,SizeRemaining,Size)
-    $report = [pscustomobject]@{ memory=$memory; managedCacheFilesRemoved=$cleaned; volumes=$volumes; verdict=if($memory.state -eq 'Critical'){'PressureCritical'}else{'Ready'} }
+    $report = [pscustomobject]@{ memory=$memory; managedCacheFilesRemoved=$cleanup.removed; managedCacheCleanupCandidates=$cleanup.candidates; cleanupMode=$cleanup.mode; volumes=$volumes; verdict=if($memory.state -eq 'Critical'){'PressureCritical'}else{'Ready'} }
     $report | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $root 'state\sentinel.latest.json') -Encoding utf8
     Write-NoTrustLedger -Domain Sentinel -Event 'Patrol' -Data $report | Out-Null
     $report
@@ -1000,31 +1084,103 @@ function Get-BraidItem {
 
 function Restore-Phoenix {
     [CmdletBinding(SupportsShouldProcess,ConfirmImpact='High')]
-    param([ValidateSet('Sectional','Setback','Full')][string]$Mode,[string]$Section,[string]$Generation)
+    param(
+        [Parameter(Mandatory)][ValidateSet('Sectional','Setback','Full')][string]$Mode,
+        [ValidateSet('Runtime','Config','Contracts')][string]$Section,
+        [string]$Generation
+    )
     $root = Get-OasisRoot
-    if (!$Generation) { $Generation = (Get-Content (Join-Path $root 'checkpoints\LATEST') -Raw).Trim() }
-    $checkpoint = Join-Path $root "checkpoints\$Generation"
-    $certificate = Get-Content (Join-Path $checkpoint 'certificate.json') -Raw | ConvertFrom-Json
-    if ($certificate.status -ne 'Certified') { throw 'Phoenix denied: checkpoint is not certified.' }
-    $sections = if ($Mode -eq 'Sectional') { if(!$Section){throw 'Sectional mode requires -Section.'}; @($Section) } else { @($certificate.sections.section) }
+    if (!$Generation) {
+        $latestPath = Join-Path $root 'checkpoints\LATEST'
+        if (!(Test-Path -LiteralPath $latestPath -PathType Leaf)) { throw 'Phoenix denied: no LATEST checkpoint pointer exists.' }
+        $Generation = (Get-Content -LiteralPath $latestPath -Raw).Trim()
+    }
+    if ($Generation -notmatch '^\d{8}T\d{9}Z$') { throw 'Phoenix denied: invalid checkpoint generation identifier.' }
+    $checkpointRoot = Join-Path $root 'checkpoints'
+    $checkpoint = Join-Path $checkpointRoot $Generation
+    if (!(Test-Path -LiteralPath $checkpoint -PathType Container)) { throw 'Phoenix denied: checkpoint generation does not exist.' }
+    $certificatePath = Join-Path $checkpoint 'certificate.json'
+    if (!(Test-Path -LiteralPath $certificatePath -PathType Leaf)) { throw 'Phoenix denied: checkpoint certificate is missing.' }
+    Test-PhoenixAttestation -Generation $Generation -CertificatePath $certificatePath | Out-Null
+    $certificate = Get-Content -LiteralPath $certificatePath -Raw | ConvertFrom-Json
+    if ($certificate.generation -ne $Generation -or $certificate.status -ne 'LocallyAttested') {
+        throw 'Phoenix denied: checkpoint certificate identity/status mismatch.'
+    }
+    $allowedSections = @('Runtime','Config','Contracts')
+    $certificateSections = @($certificate.sections | ForEach-Object { [string]$_.section })
+    if ($certificateSections.Count -ne @($certificateSections | Select-Object -Unique).Count) { throw 'Phoenix denied: duplicate section records in checkpoint certificate.' }
+    if ($certificateSections.Count -eq 0 -or @($certificateSections | Where-Object { $_ -notin $allowedSections }).Count -gt 0) {
+        throw 'Phoenix denied: checkpoint contains an unknown or empty section set.'
+    }
+    $sections = @(
+        if ($Mode -eq 'Sectional') {
+            if (!$Section) { throw 'Sectional mode requires -Section.' }
+            $Section
+        } else { $certificateSections }
+    )
+    foreach ($preflightName in $sections) {
+        if ($preflightName -notin $allowedSections) { throw "Phoenix denied: section '$preflightName' is not an allowed restore target." }
+        $preflightRecord = @($certificate.sections | Where-Object section -eq $preflightName)[0]
+        if (!$preflightRecord -or @($preflightRecord.manifest).Count -eq 0) { throw "Phoenix denied: $preflightName has no valid manifest." }
+        $preflightSource = Join-Path $checkpoint $preflightName
+        if (!(Test-Path -LiteralPath $preflightSource -PathType Container)) { throw "Phoenix denied: checkpoint section $preflightName is missing." }
+        $preflightGate = Test-TripleGate -Path $preflightSource -Expected @($preflightRecord.manifest)
+        if (!$preflightGate.passed) { throw "Phoenix denied: preflight integrity check failed for $preflightName. No live sections were changed." }
+    }
+    $completed = @()
     foreach ($name in $sections) {
+        if ($name -notin $allowedSections) { throw "Phoenix denied: section '$name' is not an allowed restore target." }
         $record = @($certificate.sections | Where-Object section -eq $name)[0]
         if (!$record) { throw "Section $name is absent from checkpoint." }
         $source = Join-Path $checkpoint $name
+        if (!(Test-Path -LiteralPath $source -PathType Container)) { throw "Phoenix denied: checkpoint section $name is missing." }
         $gate = Test-TripleGate -Path $source -Expected @($record.manifest)
         if (!$gate.passed) { throw "Phoenix denied: $name failed pre-restore triple gate." }
         $destination = Join-Path $root $name.ToLowerInvariant()
-        if ($PSCmdlet.ShouldProcess($destination,"Restore certified generation $Generation")) {
-            $pre = Join-Path $root "quarantine\pre-restore\$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ'))-$name"
-            if (Test-Path $destination) { Copy-Item $destination $pre -Recurse -Force; Remove-Item $destination -Recurse -Force }
-            Copy-Item $source $destination -Recurse -Force
-            $post = Test-TripleGate -Path $destination -Expected @($record.manifest)
-            if (!$post.passed) { throw "Phoenix post-restore certification failed for $name." }
+        if ($PSCmdlet.ShouldProcess($destination,"Restore locally hash-checked generation $Generation")) {
+            $restoreId = [guid]::NewGuid().ToString('N')
+            $staging = Join-Path $root "$($name.ToLowerInvariant()).restore-$restoreId"
+            $pre = Join-Path $root "quarantine\pre-restore\$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ'))-$name-$restoreId"
+            $failed = Join-Path $root "quarantine\failed-restore\$([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ'))-$name-$restoreId"
+            $movedOriginal = $false
+            $published = $false
+            try {
+                Copy-Item -LiteralPath $source -Destination $staging -Recurse -Force
+                $stagedGate = Test-TripleGate -Path $staging -Expected @($record.manifest)
+                if (!$stagedGate.passed) { throw "Phoenix denied: staged copy for $name failed integrity verification." }
+                if (Test-Path -LiteralPath $destination) {
+                    $preParent = Split-Path -Parent $pre
+                    New-Item -ItemType Directory -Path $preParent -Force | Out-Null
+                    Move-Item -LiteralPath $destination -Destination $pre
+                    $movedOriginal = $true
+                }
+                Move-Item -LiteralPath $staging -Destination $destination
+                $published = $true
+                $post = Test-TripleGate -Path $destination -Expected @($record.manifest)
+                if (!$post.passed) { throw "Phoenix post-restore verification failed for $name." }
+                $completed += $name
+            } catch {
+                if ($published -and (Test-Path -LiteralPath $destination)) {
+                    $failedParent = Split-Path -Parent $failed
+                    New-Item -ItemType Directory -Path $failedParent -Force | Out-Null
+                    Move-Item -LiteralPath $destination -Destination $failed
+                }
+                if ($movedOriginal -and (Test-Path -LiteralPath $pre) -and !(Test-Path -LiteralPath $destination)) {
+                    Move-Item -LiteralPath $pre -Destination $destination
+                }
+                if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+                throw
+            }
         }
     }
-    Write-NoTrustLedger -Domain Phoenix -Event 'RestoreCertified' -Data @{mode=$Mode; generation=$Generation; sections=$sections} | Out-Null
-    [pscustomobject]@{mode=$Mode; generation=$Generation; sections=$sections; status='RestoredAndRecertified'}
+    if ($completed.Count -gt 0) {
+        Write-NoTrustLedger -Domain Phoenix -Event 'RestoreLocallyVerified' -Data @{mode=$Mode; generation=$Generation; sections=$completed; certification='LOCAL_HASH_ONLY_NOT_INDEPENDENT'} | Out-Null
+    }
+    [pscustomobject]@{
+        mode=$Mode; generation=$Generation; sections=$completed
+        status=if($completed.Count -eq $sections.Count){'RestoredAndLocallyVerified'}else{'NotPerformed'}
+        independentCertification=$false
+    }
 }
 
 Export-ModuleMember -Function *
-

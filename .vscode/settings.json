@@ -1,0 +1,21 @@
+{
+  "terminal.integrated.profiles.windows": {
+    "PowerShell 7": {
+      "path": "${env:ProgramFiles}\\PowerShell\\7\\pwsh.exe",
+      "args": [
+        "-NoLogo"
+      ]
+    }
+  },
+  "terminal.integrated.defaultProfile.windows": "PowerShell 7",
+  "terminal.integrated.env.windows": {
+    "PATH": "${env:USERPROFILE}\\JGA\\tooling\\node_modules\\.bin;${env:PATH}"
+  },
+  "powershell.powerShellAdditionalExePaths": {
+    "PowerShell 7": "${env:ProgramFiles}\\PowerShell\\7\\pwsh.exe"
+  },
+  "powershell.powerShellDefaultVersion": "PowerShell 7",
+  "python.terminal.activateEnvironment": true,
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true
+}
