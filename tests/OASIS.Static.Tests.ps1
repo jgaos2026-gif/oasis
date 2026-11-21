@@ -97,3 +97,13 @@ Describe 'Supabase configuration security' {
         if ($null -eq $oldServiceKey) { Remove-Item Env:OASIS_SUPABASE_SERVICE_ROLE_KEY -ErrorAction SilentlyContinue } else { $env:OASIS_SUPABASE_SERVICE_ROLE_KEY = $oldServiceKey }
     }
 }
+
+Describe 'VS Code workspace configuration' {
+    It 'contains valid JSON settings and recommended extensions' {
+        $settingsPath = Join-Path $root '.vscode/settings.json'
+        $extensionsPath = Join-Path $root '.vscode/extensions.json'
+        { Get-Content $settingsPath -Raw | ConvertFrom-Json } | Should -Not -Throw
+        { Get-Content $extensionsPath -Raw | ConvertFrom-Json } | Should -Not -Throw
+        (Get-Content $settingsPath -Raw | ConvertFrom-Json).'terminal.integrated.defaultProfile.windows' | Should -Be 'PowerShell 7'
+    }
+}
