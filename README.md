@@ -5,7 +5,7 @@ This package installs a conservative, auditable Windows foundation for an HP Pav
 It implements the named OASIS roles as Windows automation:
 
 - **IronLink3** — local heartbeat and health transport.
-- **SB688 Guardian** — Microsoft Defender and protected-file integrity patrol.
+- **SB688 Integrity and Containment Spine** — integrity policy and fail-closed containment boundary. **Guardian Patrol** is an observation role; its evidence copies do not themselves isolate a live source.
 - **SB689 Admission and Verification Gate** — validates identity, scope, policy, freshness, and authorization before a governed crossing. **Stitchbridge** is the unnumbered crossing interface, not the SB689 component identity.
 - **SB670 Ledger** — append-only, hash-chained JSONL evidence.
 - **Memory Braid (identifier pending registry reconciliation)** — current tier display and storage paths are a policy view; automatic HOT/WARM/COLD workload migration is not implemented or performance-validated.
