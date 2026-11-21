@@ -1097,7 +1097,7 @@ function Restore-Phoenix {
     if (!(Test-Path -LiteralPath $certificatePath -PathType Leaf)) { throw 'Phoenix denied: checkpoint certificate is missing.' }
     Test-PhoenixAttestation -Generation $Generation -CertificatePath $certificatePath | Out-Null
     $certificate = Get-Content -LiteralPath $certificatePath -Raw | ConvertFrom-Json
-    if ($certificate.generation -ne $Generation -or $certificate.status -ne 'Certified') {
+    if ($certificate.generation -ne $Generation -or $certificate.status -ne 'LocallyAttested') {
         throw 'Phoenix denied: checkpoint certificate identity/status mismatch.'
     }
     $allowedSections = @('Runtime','Config','Contracts')
