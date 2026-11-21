@@ -297,15 +297,13 @@ function Get-MemoryState {
 }
 
 function Invoke-ControlledCacheCleanup {
+    # Observe-only by design. Automatic deletion under memory pressure is disabled.
+    # Cache candidates are reported for an explicit, separately approved maintenance action.
     $cfg = Get-OasisConfig
     $cache = Join-Path (Get-OasisRoot) 'braid\cache'
     $cutoff = (Get-Date).AddHours(-[double]$cfg.retention.managedCacheHours)
-    $removed = 0
-    Get-ChildItem $cache -File -Recurse -ErrorAction SilentlyContinue | Where-Object LastWriteTime -lt $cutoff | ForEach-Object {
-        Remove-Item $_.FullName -Force
-        $removed++
-    }
-    $removed
+    $candidates = @(Get-ChildItem $cache -File -Recurse -ErrorAction SilentlyContinue | Where-Object LastWriteTime -lt $cutoff)
+    [pscustomobject]@{ removed = 0; candidates = $candidates.Count; mode = 'ObserveOnly'; policy = 'No automatic deletion' }
 }
 
 function Invoke-GuardianPatrol {
@@ -342,10 +340,10 @@ function Invoke-GuardianPatrol {
 function Invoke-SentinelPatrol {
     $root = Get-OasisRoot
     $memory = Get-MemoryState
-    $cleaned = 0
-    if ($memory.state -in @('Danger','Critical')) { $cleaned = Invoke-ControlledCacheCleanup }
+    $cleanup = [pscustomobject]@{ removed = 0; candidates = 0; mode = 'ObserveOnly'; policy = 'No automatic deletion' }
+    if ($memory.state -in @('Danger','Critical')) { $cleanup = Invoke-ControlledCacheCleanup }
     $volumes = @(Get-Volume | Where-Object DriveLetter | Select-Object DriveLetter,FileSystemLabel,HealthStatus,SizeRemaining,Size)
-    $report = [pscustomobject]@{ memory=$memory; managedCacheFilesRemoved=$cleaned; volumes=$volumes; verdict=if($memory.state -eq 'Critical'){'PressureCritical'}else{'Ready'} }
+    $report = [pscustomobject]@{ memory=$memory; managedCacheFilesRemoved=$cleanup.removed; managedCacheCleanupCandidates=$cleanup.candidates; cleanupMode=$cleanup.mode; volumes=$volumes; verdict=if($memory.state -eq 'Critical'){'PressureCritical'}else{'Ready'} }
     $report | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $root 'state\sentinel.latest.json') -Encoding utf8
     Write-NoTrustLedger -Domain Sentinel -Event 'Patrol' -Data $report | Out-Null
     $report
