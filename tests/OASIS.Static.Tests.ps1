@@ -38,3 +38,21 @@ Describe 'Phoenix detached attestation' {
     }
     AfterAll { Remove-Item Env:OASIS_PHOENIX_TRUST_KEY -ErrorAction SilentlyContinue }
 }
+
+Describe 'Installer change controls' {
+    It 'gates scheduled task registration behind an explicit switch' {
+        (Get-Content $installer -Raw) | Should -Match '\[switch\]\$RegisterScheduledTasks'
+        (Get-Content $installer -Raw) | Should -Match 'if \(\$RegisterScheduledTasks\)'
+    }
+    It 'gates Defender and System Restore changes behind explicit switches' {
+        $source = Get-Content $installer -Raw
+        $source | Should -Match '\[switch\]\$ApplyDefenderBaseline'
+        $source | Should -Match '\[switch\]\$EnableSystemRestore'
+        $source | Should -Match 'if \(\$ApplyDefenderBaseline\)'
+        $source | Should -Match 'if \(\$EnableSystemRestore\)'
+    }
+    It 'does not execute an unpinned remote Scoop installer' {
+        (Get-Content $installer -Raw) | Should -Not -Match 'Invoke-Expression'
+        (Get-Content $installer -Raw) | Should -Not -Match 'get\.scoop\.sh'
+    }
+}
