@@ -29,6 +29,56 @@ Assemble the existing JGA repositories into one owner-governed OASIS system with
 5. OASIS Control Room: local UI and service supervisor; default loopback only.
 6. Clip Bricks: apps and capability modules. Each registers identity, version, health, requested capabilities, and evidence references.
 
+## BCT Braided Memory Integrity Spine and Immune System
+This is the intended integrated behavior contract. It is a design target until each item is implemented and tested against real services.
+
+### Three offline nodes
+- Maintain three pre-provisioned recovery nodes that can remain disconnected from the normal runtime and from one another during ordinary operation.
+- Each node has a distinct hardware/software identity, independently protected signing key, local append-only evidence journal, trusted boot/configuration baseline, and separately stored recovery capsules.
+- Offline means no routine network dependency or automatic remote mutation. Controlled synchronization is an explicit, logged, owner-authorized event.
+- A node may witness or restore only within its assigned authority. A node cannot certify its own state, and two nodes cannot manufacture a third witness.
+- Three nodes count as a quorum only if their identities, keys, storage, operators or control paths, and failure domains are genuinely independent. Three processes or three folders on one computer are not three independent witnesses.
+- When fewer than the required independent witnesses are available, the system may enter a restricted recovery mode but must not claim quorum certification.
+
+### Pre-programmed capsules
+- Capsules are immutable, versioned, content-addressed bundles containing only declared items: approved runtime image/configuration, dependency manifest, policy version, schema versions, known-good checkpoint references, recovery procedure, and expected hashes/signatures.
+- Every capsule carries a unique ID, creation sequence, parent/checkpoint reference, compatibility range, payload hash, signer identity, signature, and revocation status.
+- Capsule admission verifies signature, hash, signer authorization, freshness/rollback policy, compatibility, and revocation before execution or restore.
+- A capsule is not trusted merely because it was preloaded or came from an offline node. Invalid, stale, revoked, or mismatched capsules are quarantined.
+- Secrets and owner credentials are not embedded in portable capsules. Inject them only through a protected local secret boundary after authorization.
+
+### Phoenix scan and patrol
+- Patrol performs scheduled and event-triggered scans of node identity, capsule manifests, file/chunk hashes, ledger continuity, policy versions, permit freshness, replay state, and checkpoint integrity.
+- Each scan emits a signed evidence event with scan ID, scope, start/end time, scanner version, policy version, findings, and affected object IDs.
+- A scan finding is initially OBSERVED. Independent recomputation is required for VERIFIED; policy and authorization checks are required for VALIDATED. CERTIFIED is reserved for the defined independent witness process.
+- Patrol may raise an alert and request a pre-authorized containment action. It must not silently rewrite trusted state, delete evidence, or self-certify a recovery.
+- Scan intervals are configurable and measured. A target interval such as 15 seconds is a configuration target, not proof that every object is fully scanned every 15 seconds.
+
+### Quarantine and sectional setbacks
+- Quarantine is a deny-by-default state for the smallest safely isolatable unit: object, chunk, capsule, workload, node, or subsystem.
+- Quarantined material is read-only for forensic purposes, excluded from active memory and execution, and retained with hashes and incident metadata. Do not purge evidence automatically.
+- A sectional setback restores only the affected section from its last independently verified checkpoint and compatible signed capsule. Unaffected sections remain running only if dependency analysis proves they are isolated from the fault.
+- If dependencies cross the fault boundary, expand containment to the dependent section or whole service. Never pretend a partial rollback is safe when shared state may be contaminated.
+- Recovery is a state machine: DETECTED -> QUARANTINED -> EVIDENCE_CAPTURED -> CHECKPOINT_SELECTED -> AUTHORIZED -> RESTORE_STAGED -> INDEPENDENTLY_VERIFIED -> RELEASED. Any failed check returns to QUARANTINED or RECOVERY_REQUIRED.
+- Preserve the failed state, restore candidate, before/after hashes, operator authorization, and all decisions in the append-only ledger.
+
+### Cross-trained liquid nodes
+- Liquid nodes are movable, resource-bounded execution workers, not trust authorities. Cross-training means each eligible node has tested capability profiles for more than one workload class and can accept a workload when another worker is unavailable.
+- A signed capability manifest declares supported workload classes, software/runtime versions, CPU/RAM/disk limits, security level, data locality, and allowed actions. A node may accept only workloads within its manifest and current capacity permit.
+- Workload handoff transfers a signed job envelope, minimum required state, checkpoint reference, and scoped capability token. It does not copy owner secrets or unrestricted memory.
+- Before admission, the receiving node verifies job signature, freshness, authorization, input hashes, policy compatibility, capacity, and replay status. If any check fails, it refuses the job.
+- A liquid node never becomes a quorum witness merely by taking over a workload. Execution capacity and integrity authority are separate roles.
+- When a node is quarantined, its active leases are revoked or expire, its workloads are stopped or safely checkpointed, and eligible work is reassigned only after the receiving node passes admission.
+- Cross-training is proven by failover tests for each declared workload class, including resource exhaustion, stale state, corrupted handoff, duplicate job, and loss of connectivity.
+
+### Braided memory flow
+- HOT: bounded, verified active working set in RAM; eviction never deletes the durable source.
+- WARM: staged SSD cache with manifest and integrity metadata; promotion to HOT rechecks integrity and policy.
+- COLD: durable content-addressed objects, immutable event history, and verified checkpoints.
+- Every tier transition records object identity, source/destination tier, hashes, policy version, actor, and outcome. Reads re-enter integrity and admission gates.
+- Quarantined objects are never promoted. Memory tiering and deduplication must report net storage including indexes, manifests, replicas, and ledger overhead.
+- RAM reduction is not assumed. Measure peak and steady-state working set, committed memory, page faults, pagefile I/O, latency, and throughput against an identical baseline on the target host.
+
 ## Contract boundaries
 - SB688: verifies integrity and issues/rejects permits. Missing service, invalid signature, stale permit, replay, or unavailable durable replay storage means DENY.
 - SB689: checks identity, scope, policy, freshness, and explicit authorization at each governed crossing. It is not a substitute name for the entire Stitch product family.
