@@ -1,4 +1,4 @@
-BeforeAll { $root = Split-Path -Parent $PSScriptRoot; $module = Join-Path $root 'runtime/OASIS.Core.psm1'; $installer = Join-Path $root 'Install-OASIS-Pavilion.ps1' }
+BeforeAll { $root = Split-Path -Parent $PSScriptRoot; $module = Join-Path $root 'runtime/OASIS.Core.psm1'; $installer = Join-Path $root 'Install-OASIS-Pavilion.ps1'; Import-Module $module -Force }
 Describe 'PowerShell syntax' {
  It 'parses core module' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile($module,[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
  It 'parses installer' { $t=$null; $e=$null; [System.Management.Automation.Language.Parser]::ParseFile($installer,[ref]$t,[ref]$e) | Out-Null; $e | Should -BeNullOrEmpty }
@@ -10,4 +10,31 @@ Describe 'Phoenix generation validation format' {
 }
 Describe 'Installer privilege declaration' {
  It 'declares elevation because current installer creates SYSTEM scheduled tasks' { (Get-Content $installer -Raw) | Should -Match '(?m)^#Requires\s+-RunAsAdministrator' }
+}
+
+Describe 'Phoenix detached attestation' {
+    BeforeAll {
+        $trustDir = Join-Path $TestDrive 'phoenix-trust'
+        New-Item -ItemType Directory -Path $trustDir -Force | Out-Null
+        $env:OASIS_PHOENIX_TRUST_KEY = Join-Path $trustDir 'phoenix.key'
+        $certificate = Join-Path $TestDrive 'certificate.json'
+        Set-Content -LiteralPath $certificate -Value '{"generation":"20261120T010203004Z","status":"Certified"}' -NoNewline
+        Initialize-PhoenixTrust | Out-Null
+    }
+    It 'creates and verifies an attestation outside the checkpoint payload' {
+        $generation = '20261120T010203004Z'
+        $attestation = New-PhoenixAttestation -Generation $generation -CertificatePath $certificate
+        Test-Path $attestation | Should -BeTrue
+        Test-PhoenixAttestation -Generation $generation -CertificatePath $certificate | Should -BeTrue
+        (Split-Path -Parent $attestation) | Should -Not -Be (Split-Path -Parent $certificate)
+    }
+    It 'rejects a modified checkpoint certificate' {
+        Add-Content -LiteralPath $certificate -Value 'tampered'
+        { Test-PhoenixAttestation -Generation '20261120T010203004Z' -CertificatePath $certificate } | Should -Throw
+    }
+    It 'does not silently replace a missing or invalid trust key' {
+        [IO.File]::WriteAllBytes($env:OASIS_PHOENIX_TRUST_KEY,[byte[]]@(1,2,3))
+        { Initialize-PhoenixTrust } | Should -Throw
+    }
+    AfterAll { Remove-Item Env:OASIS_PHOENIX_TRUST_KEY -ErrorAction SilentlyContinue }
 }
