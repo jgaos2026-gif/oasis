@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
@@ -5,6 +6,9 @@ param(
     [string]$ExternalBraidPath,
     [string]$ThinkTankBraidPath,
     [switch]$InstallDocker,
+    [switch]$RegisterScheduledTasks,
+    [switch]$ApplyDefenderBaseline,
+    [switch]$EnableSystemRestore,
     [switch]$SkipToolInstall
 )
 $ErrorActionPreference = 'Stop'
@@ -33,18 +37,20 @@ if (!$SkipToolInstall) {
     Install-WingetPackage 'Microsoft.VisualStudioCode'
     Install-WingetPackage 'Git.Git'
     Install-WingetPackage 'OpenJS.NodeJS.LTS'
+    Install-WingetPackage 'Python.Python.3.14'
     if ($InstallDocker) { Install-WingetPackage 'Docker.DockerDesktop' }
 
-    Write-Stage 'Supabase CLI (supported Windows/Scoop route)'
-    if (!(Get-Command scoop -ErrorAction SilentlyContinue)) {
-        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
-        Invoke-Expression "& {$((Invoke-RestMethod -Uri 'https://get.scoop.sh'))} -RunAsAdmin"
-        $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
-    }
-    & scoop bucket add supabase https://github.com/supabase/scoop-bucket.git 2>$null
-    if ($LASTEXITCODE -ne 0) { & scoop bucket list | Out-Null }
-    & scoop install supabase
-    if ($LASTEXITCODE -ne 0) { & scoop update supabase }
+    Write-Stage 'VS Code extensions'
+    if (Get-Command code -ErrorAction SilentlyContinue) {
+        foreach ($extension in @('ms-vscode.powershell','ms-python.python','ms-python.vscode-pylance')) {
+            & code --install-extension $extension --force
+            if ($LASTEXITCODE -ne 0) { throw "VS Code extension installation failed: $extension" }
+        }
+    } else { Write-Warning 'VS Code command is not on PATH yet. Reopen the terminal and install extensions from the dev-stack bootstrap.' }
+
+    Write-Stage 'Supabase CLI verification'
+    $supabaseCli = Join-Path $env:USERPROFILE 'JGA\tooling\node_modules\.bin\supabase.cmd'
+    if (Test-Path $supabaseCli) { & $supabaseCli --version } else { Write-Warning 'Supabase CLI not found. Run tools\\Install-JGADevStack.ps1 first; no remote installer is executed here.' }
 }
 
 Write-Stage 'OASIS foundation'
@@ -64,7 +70,7 @@ if (Test-Path $packagedDesktopSource) {
 } else {
     Write-Warning "Packaged desktop app not found at $packagedDesktopSource. The installer will use the browser-shell fallback."
 }
-[Environment]::SetEnvironmentVariable('OASIS_ROOT',$InstallRoot,'Machine')
+[Environment]::SetEnvironmentVariable('OASIS_ROOT',$InstallRoot,'User')
 $env:OASIS_ROOT = $InstallRoot
 
 if (!$ExternalBraidPath) {
@@ -74,16 +80,21 @@ if (!$ExternalBraidPath) {
 New-Item $ExternalBraidPath -ItemType Directory -Force | Out-Null
 Set-Content "$InstallRoot\state\braid-root.txt" (Resolve-Path $ExternalBraidPath).Path -Encoding ascii
 
-Write-Stage 'Defender and recovery posture'
-try {
-    Set-MpPreference -DisableRealtimeMonitoring $false
-    Set-MpPreference -PUAProtection Enabled
-    Set-MpPreference -EnableControlledFolderAccess AuditMode
-} catch { Write-Warning "Defender preference update was not applied: $($_.Exception.Message)" }
-try { Enable-ComputerRestore -Drive $env:SystemDrive } catch { Write-Warning "System Restore could not be enabled automatically: $($_.Exception.Message)" }
+Write-Stage 'Defender and recovery posture (explicit opt-in only)'
+if ($ApplyDefenderBaseline) {
+    try {
+        Set-MpPreference -DisableRealtimeMonitoring $false
+        Set-MpPreference -PUAProtection Enabled
+        Set-MpPreference -EnableControlledFolderAccess AuditMode
+    } catch { Write-Warning "Defender preference update was not applied: $($_.Exception.Message)" }
+} else { Write-Host 'Defender settings unchanged. Pass -ApplyDefenderBaseline to request the documented baseline.' }
+if ($EnableSystemRestore) {
+    try { Enable-ComputerRestore -Drive $env:SystemDrive } catch { Write-Warning "System Restore could not be enabled: $($_.Exception.Message)" }
+} else { Write-Host 'System Restore settings unchanged. Pass -EnableSystemRestore to request enablement.' }
 
 Write-Stage 'Certified baseline'
 Import-Module "$InstallRoot\runtime\OASIS.Core.psm1" -Force
+Initialize-PhoenixTrust | Out-Null
 $generation = New-CertifiedCheckpoint
 if ($ThinkTankBraidPath) {
     Write-Stage 'Braid federation link'
@@ -91,20 +102,23 @@ if ($ThinkTankBraidPath) {
     Write-Host "ThinkTank link ready: $($federation.remote.crossingRoot)"
 }
 
-Write-Stage 'Scheduled patrols'
-$pwsh = "$env:ProgramFiles\PowerShell\7\pwsh.exe"
-if (!(Test-Path $pwsh)) { $pwsh = (Get-Command powershell.exe).Source }
-$patrolAction = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$InstallRoot\runtime\Invoke-OASISPatrol.ps1`" -Quiet"
-$patrolTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 5)
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 4)
-Register-ScheduledTask -TaskName 'OASIS-IronLink3-Patrol' -Action $patrolAction -Trigger $patrolTrigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
-$quickAction = New-ScheduledTaskAction -Execute $pwsh -Argument '-NoProfile -Command "Start-MpScan -ScanType QuickScan"'
-$quickTrigger = New-ScheduledTaskTrigger -Daily -At '2:30 AM'
-Register-ScheduledTask -TaskName 'OASIS-SB688-Defender-QuickScan' -Action $quickAction -Trigger $quickTrigger -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
-$roomAction = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$InstallRoot\runtime\Start-OASISControlRoom.ps1`""
-$roomTrigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-Register-ScheduledTask -TaskName 'OASIS-Control-Room' -Action $roomAction -Trigger $roomTrigger -User "$env:USERDOMAIN\$env:USERNAME" -RunLevel Limited -Force | Out-Null
-Start-ScheduledTask -TaskName 'OASIS-Control-Room'
+if ($RegisterScheduledTasks) {
+    Write-Stage 'Scheduled patrols'
+    $pwsh = "$env:ProgramFiles\PowerShell\7\pwsh.exe"
+    if (!(Test-Path $pwsh)) { $pwsh = (Get-Command powershell.exe).Source }
+    $patrolAction = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$InstallRoot\runtime\Invoke-OASISPatrol.ps1`" -Quiet"
+    $patrolTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 4)
+    Register-ScheduledTask -TaskName 'OASIS-IronLink3-Patrol' -Action $patrolAction -Trigger $patrolTrigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+    $quickAction = New-ScheduledTaskAction -Execute $pwsh -Argument '-NoProfile -Command "Start-MpScan -ScanType QuickScan"'
+    $quickTrigger = New-ScheduledTaskTrigger -Daily -At '2:30 AM'
+    Register-ScheduledTask -TaskName 'OASIS-SB688-Defender-QuickScan' -Action $quickAction -Trigger $quickTrigger -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+    $roomAction = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$InstallRoot\runtime\Start-OASISControlRoom.ps1`""
+    $roomTrigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    Register-ScheduledTask -TaskName 'OASIS-Control-Room' -Action $roomAction -Trigger $roomTrigger -User "$env:USERDOMAIN\$env:USERNAME" -RunLevel Limited -Force | Out-Null
+    Start-ScheduledTask -TaskName 'OASIS-Control-Room'
+    
+} else { Write-Host 'Scheduled tasks not registered. Pass -RegisterScheduledTasks after reviewing task actions.' }
 
 $wrapper = "$InstallRoot\runtime\oasisctl.cmd"
 "@echo off`r`n`"$pwsh`" -NoProfile -ExecutionPolicy Bypass -File `"$InstallRoot\runtime\oasisctl.ps1`" %*" | Set-Content $wrapper -Encoding ascii
@@ -143,8 +157,8 @@ try {
 } catch {
     Write-Warning "Taskbar pinning was skipped: $($_.Exception.Message)"
 }
-$machinePath = [Environment]::GetEnvironmentVariable('Path','Machine')
-if (($machinePath -split ';') -notcontains "$InstallRoot\runtime") { [Environment]::SetEnvironmentVariable('Path',"$machinePath;$InstallRoot\runtime",'Machine') }
+$machinePath = [Environment]::GetEnvironmentVariable('Path','User')
+if (($machinePath -split ';') -notcontains "$InstallRoot\runtime") { [Environment]::SetEnvironmentVariable('Path',"$machinePath;$InstallRoot\runtime",'User') }
 
 Write-NoTrustLedger -Domain Installer -Event 'Installed' -Data @{root=$InstallRoot; braidRoot=$ExternalBraidPath; checkpoint=$generation; dockerRequested=[bool]$InstallDocker} | Out-Null
 Invoke-OasisPatrol | Out-Null
@@ -155,8 +169,8 @@ $checks = [ordered]@{
     VSCode = [bool](Get-Command code -ErrorAction SilentlyContinue)
     Git = [bool](Get-Command git -ErrorAction SilentlyContinue)
     Supabase = [bool](Get-Command supabase -ErrorAction SilentlyContinue)
-    PatrolTask = [bool](Get-ScheduledTask -TaskName 'OASIS-IronLink3-Patrol' -ErrorAction SilentlyContinue)
-    ControlRoomTask = [bool](Get-ScheduledTask -TaskName 'OASIS-Control-Room' -ErrorAction SilentlyContinue)
+    PatrolTask = if ($RegisterScheduledTasks) { [bool](Get-ScheduledTask -TaskName 'OASIS-IronLink3-Patrol' -ErrorAction SilentlyContinue) } else { 'Not requested' }
+    ControlRoomTask = if ($RegisterScheduledTasks) { [bool](Get-ScheduledTask -TaskName 'OASIS-Control-Room' -ErrorAction SilentlyContinue) } else { 'Not requested' }
     CertifiedCheckpoint = Test-Path "$InstallRoot\checkpoints\$generation\certificate.json"
     BraidRoot = Test-Path $ExternalBraidPath
 }
