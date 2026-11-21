@@ -30,3 +30,7 @@ Examples after reviewing the task actions:
 - Add `-ApplyDefenderBaseline` or `-EnableSystemRestore` only when you explicitly want those machine settings changed.
 
 Supabase service-role credentials are read only from `OASIS_SUPABASE_SERVICE_ROLE_KEY`; they are not loaded from the checked-in JSON config. Use a secret store or per-user environment variable, never commit the key.
+## Supabase database baseline
+The Supabase migration set is applied in CI against PostgreSQL 15. The hardening migration makes `root_path` nullable so the client can stop transmitting local filesystem paths, bounds memory telemetry, restricts table grants to `service_role`, and blocks UPDATE/DELETE on `oasis_events`. CI verifies that the migrations apply, RLS is enabled, and an event update is rejected.
+
+Hosted Supabase deployment is still a separate authenticated operation. Do not paste a service-role key into chat or commit it. Set `OASIS_SUPABASE_SERVICE_ROLE_KEY` in the local user environment or a secret manager. The project URL must be HTTPS outside localhost.
