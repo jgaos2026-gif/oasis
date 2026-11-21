@@ -10,24 +10,43 @@ It implements the named OASIS roles as Windows automation:
 - **SB670 Ledger** — append-only, hash-chained JSONL evidence.
 - **Memory Braid (identifier pending registry reconciliation)** — current tier display and storage paths are a policy view; automatic HOT/WARM/COLD workload migration is not implemented or performance-validated.
 - **Resource observation** — simple free-physical-memory threshold indicator; no commit/page-fault/disk-pressure diagnosis, validated system-wide RAM governor, or freeze-prevention claim.
-- **Phoenix recovery prototype** — operator-triggered restore from locally hash-checked checkpoints; checkpoint authenticity is not independently signed or witnessed.
+- **Phoenix recovery prototype** — operator-triggered restore from locally hash-checked checkpoints with a detached HMAC-SHA256 attestation stored outside checkpoint folders. The trust key is machine-local and ACL-protected; this is not an independent SB712 witness or disaster-recovery copy.
 - **Node Brigades** — named software roles in the prototype; their labels do not imply independent agents, separate identities, or external certification.
 - **One Control Room** — loopback-only interactive command, topology, pressure, proof, and recovery console at `http://127.0.0.1:7888/`.
 
-## One-command install
+## Windows development stack and install
 
-Extract the ZIP, open **Windows PowerShell as Administrator** in the extracted folder, then run:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-Pavilion.ps1
-```
-
-The installer adds PowerShell 7, Visual Studio Code, Git, Node.js LTS, and the Supabase CLI. Docker Desktop is deliberately optional because the full local Supabase stack is heavy for an 8 GB machine. Add `-InstallDocker` only when local Supabase containers are truly needed:
+Clone the isolated repair branch and enter the repository:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-OASIS-Pavilion.ps1 -InstallDocker
+git clone -b repair/verified-baseline-2026-11-20 https://github.com/jgaos2026-gif/oasis.git "$HOME\JGA\oasis"
+Set-Location "$HOME\JGA\oasis"
 ```
 
+Install the workstation tools from a normal PowerShell session:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\tools\Install-JGADevStack.ps1
+```
+
+The bootstrap installs PowerShell 7, VS Code, Git, Python 3.14, Node.js LTS, recommended VS Code extensions, and a project-scoped Supabase CLI under `$HOME\JGA\tooling`. Close and reopen PowerShell if a newly installed command is not visible, then rerun the script. Open the workspace with `code .`; its VS Code settings select PowerShell 7 and add the local Supabase CLI to the integrated terminal PATH.
+
+After the development stack is installed and the installer has been reviewed, install the OASIS foundation from an elevated PowerShell 7 session:
+
+```powershell
+.\Install-OASIS-Pavilion.ps1 -SkipToolInstall
+```
+
+The default OASIS install does **not** register scheduled tasks, change Defender settings, or enable System Restore. Those are explicit opt-ins:
+
+```powershell
+.\Install-OASIS-Pavilion.ps1 -SkipToolInstall -RegisterScheduledTasks
+.\Install-OASIS-Pavilion.ps1 -SkipToolInstall -ApplyDefenderBaseline
+.\Install-OASIS-Pavilion.ps1 -SkipToolInstall -EnableSystemRestore
+```
+
+Review scheduled-task actions before using `-RegisterScheduledTasks`. Local Supabase containers require Docker Desktop and are deliberately not started by the bootstrap.
 ## Desktop app
 
 After installation, launch the OASIS Control Room as a desktop window from the new shortcut on the desktop or by running:
@@ -80,7 +99,7 @@ Setup EXE output path:
 
 ## Deploy
 
-Deployment is the same installer flow: it lays down the OASIS foundation under `C:\OASIS`, registers the patrol and Control Room scheduled tasks, creates a local hash-chained ledger and a locally hash-checked checkpoint. These are not independently authenticated or externally witnessed recovery proofs.
+Deployment installs the OASIS foundation under `C:\OASIS` by default, creates a local ledger, initializes the machine-local Phoenix trust key, and creates a locally attested checkpoint. Scheduled tasks are not registered by default. Defender and System Restore settings remain unchanged unless their explicit switches are supplied.
 
 If the external SSD is not connected during installation, connect it later and run:
 
@@ -250,7 +269,7 @@ oasisctl phoenix setback
 oasisctl phoenix full
 ```
 
-`full` restores only the OASIS foundation from a locally hash-checked checkpoint. The certificate is stored beside the checkpoint and is not independently authenticated, so it does not protect against an attacker who can rewrite the checkpoint and certificate together. It does not reset Windows or erase personal files. Windows System Restore remains a separate, human-approved recovery layer.
+`full` restores only the OASIS foundation from a checkpoint whose certificate is verified against a detached HMAC-SHA256 attestation stored outside the checkpoint folder. The key is local to this Windows machine and protected by a file ACL. It helps detect checkpoint-folder tampering, but it is not an independent SB712 witness, does not protect against a fully privileged compromise, and is not a substitute for an offline backup. All selected sections are preflight-checked before the first live section is changed; abrupt power-loss atomicity has not yet been proven.
 
 ## Security boundary
 
@@ -260,33 +279,30 @@ Suspected drift is copied to an evidence folder and recorded in the local hash-c
 
 ## Supabase
 
-Supabase is wired as the live backend for status snapshots and bridge evidence. The repo now includes the database migration under `supabase/migrations/` and PowerShell helpers in `runtime/`.
+The repository includes a Supabase migration set under `supabase/migrations/`. CI applies every migration to PostgreSQL 15, checks RLS is enabled, and verifies that the `oasis_events` table rejects UPDATE. The database hardening limits table grants to `service_role`, bounds telemetry values, and allows the client to omit the local filesystem path. Runtime status snapshots are supported; runtime event publishing to `oasis_events` is not yet wired.
 
-The supported Windows CLI installation uses Scoop. Verify it with:
+Supabase CLI is installed project-scoped by `tools/Install-JGADevStack.ps1`. In the VS Code PowerShell 7 terminal:
 
 ```powershell
 supabase --version
 supabase --help
 ```
 
-To publish to a live Supabase project, set these environment variables before running `oasisctl supabase push` or enabling automatic patrol publishing:
+To connect a hosted project, use the project reference and credentials supplied by the project owner. Never commit `.env` files or service-role keys. Set the service-role key only in the local user environment or a secret manager:
 
 ```powershell
 $env:OASIS_SUPABASE_PROJECT_REF = 'your-project-ref'
 $env:OASIS_SUPABASE_SERVICE_ROLE_KEY = 'your-service-role-key'
-# Optional if you prefer a direct URL or a different region/domain.
 $env:OASIS_SUPABASE_URL = 'https://your-project-ref.supabase.co'
 ```
 
-An editable template is available at [.env.supabase.example](.env.supabase.example).
+The service-role key is read only from `OASIS_SUPABASE_SERVICE_ROLE_KEY`; it is not loaded from the checked-in JSON configuration. Remote URLs must use HTTPS. The client does not send the local filesystem path to Supabase.
 
-Then verify connectivity and publish a snapshot:
+Then verify connectivity and publish a status snapshot:
 
 ```powershell
 oasisctl supabase ping
 oasisctl supabase push
 ```
 
-If you want the Control Room to publish after each patrol, set `supabase.autoPublishStatus` to `true` in `config/oasis.config.json`.
-
-Local Supabase uses Docker and should be started only when needed. Do not expose its development services to the public internet.
+Automatic status publishing remains disabled by default. Enable it only after reviewing the data fields and hosted project policies. Local Supabase services require Docker Desktop; on an 8 GB machine, start them only after checking available memory and only when local database testing is needed.
