@@ -15,6 +15,18 @@ jobs:
       - name: Parse and test PowerShell
         shell: pwsh
         run: Invoke-Pester ./tests/OASIS.Static.Tests.ps1 -Output Detailed
+      - name: Run isolated OASIS installer smoke test
+        shell: pwsh
+        run: |
+          $installRoot = Join-Path $env:RUNNER_TEMP 'OASIS-Smoke'
+          & .\Install-OASIS-Pavilion.ps1 -InstallRoot $installRoot -SkipToolInstall
+          if (!(Test-Path (Join-Path $installRoot 'checkpoints/LATEST'))) { throw 'Installer did not create a checkpoint pointer.' }
+          $generation = (Get-Content (Join-Path $installRoot 'checkpoints/LATEST') -Raw).Trim()
+          $certificate = Join-Path $installRoot "checkpoints/$generation/certificate.json"
+          Import-Module (Join-Path $installRoot 'runtime/OASIS.Core.psm1') -Force
+          Test-PhoenixAttestation -Generation $generation -CertificatePath $certificate | Out-Null
+          if (!(Test-Path (Join-Path $installRoot 'runtime/oasisctl.ps1'))) { throw 'OASIS runtime CLI was not installed.' }
+          Write-Host "Installer smoke test passed for generation $generation"
       - name: Run PSScriptAnalyzer
         shell: pwsh
         run: |
