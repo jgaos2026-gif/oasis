@@ -56,3 +56,44 @@ Describe 'Installer change controls' {
         (Get-Content $installer -Raw) | Should -Not -Match 'get\.scoop\.sh'
     }
 }
+
+
+Describe 'Supabase configuration security' {
+    BeforeAll {
+        $oldRoot = $env:OASIS_ROOT
+        $oldUrl = $env:OASIS_SUPABASE_URL
+        $oldServiceKey = $env:OASIS_SUPABASE_SERVICE_ROLE_KEY
+        $configRoot = Join-Path $TestDrive 'oasis-config'
+        New-Item -ItemType Directory -Path (Join-Path $configRoot 'config') -Force | Out-Null
+        $env:OASIS_ROOT = $configRoot
+        $env:OASIS_SUPABASE_URL = 'https://example.supabase.co'
+        $env:OASIS_SUPABASE_SERVICE_ROLE_KEY = 'env-secret'
+        $config = @{
+            supabase = @{
+                projectRef = 'example'
+                statusTable = 'oasis_status'
+                eventTable = 'oasis_events'
+                serviceRoleKey = 'must-not-be-read-from-config'
+            }
+        }
+        $config | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $configRoot 'config/oasis.config.json')
+    }
+    It 'loads service-role credentials only from the environment' {
+        (Get-SupabaseSettings).serviceRoleKey | Should -Be 'env-secret'
+    }
+    It 'rejects non-HTTPS remote endpoints' {
+        $env:OASIS_SUPABASE_URL = 'http://example.supabase.co'
+        { Get-SupabaseSettings } | Should -Throw
+        $env:OASIS_SUPABASE_URL = 'https://example.supabase.co'
+    }
+    It 'rejects unsafe SQL table identifiers' {
+        $config.supabase.statusTable = 'oasis_status;drop table'
+        $config | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $configRoot 'config/oasis.config.json')
+        { Get-SupabaseSettings } | Should -Throw
+    }
+    AfterAll {
+        if ($null -eq $oldRoot) { Remove-Item Env:OASIS_ROOT -ErrorAction SilentlyContinue } else { $env:OASIS_ROOT = $oldRoot }
+        if ($null -eq $oldUrl) { Remove-Item Env:OASIS_SUPABASE_URL -ErrorAction SilentlyContinue } else { $env:OASIS_SUPABASE_URL = $oldUrl }
+        if ($null -eq $oldServiceKey) { Remove-Item Env:OASIS_SUPABASE_SERVICE_ROLE_KEY -ErrorAction SilentlyContinue } else { $env:OASIS_SUPABASE_SERVICE_ROLE_KEY = $oldServiceKey }
+    }
+}
