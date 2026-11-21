@@ -8,9 +8,9 @@ It implements the named OASIS roles as Windows automation:
 - **SB688 Guardian** — Microsoft Defender and protected-file integrity patrol.
 - **SB689 Stitchbridge** — the only governed crossing between the two sovereign patrol domains.
 - **SB670 Ledger** — append-only, hash-chained JSONL evidence.
-- **SB712 Memory Braid** — verified hot/warm/cold SSD loading dock.
-- **SBT800** — resource governor and low-memory policy.
-- **Phoenix Triad** — sectional, setback, and full recovery commands.
+- **Memory Braid (identifier pending registry reconciliation)** — current tier display and storage paths are a policy view; automatic HOT/WARM/COLD workload migration is not implemented or performance-validated.
+- **Resource observation** — current physical-memory pressure classification; no validated system-wide RAM governor or freeze-prevention claim.
+- **Phoenix recovery prototype** — operator-triggered restore from locally hash-checked checkpoints; checkpoint authenticity is not independently signed or witnessed.
 - **Node Brigades** — Hunter, Watchdog, Anchor, Cleaner, Cooler, Verification, Validation, and Certification roles.
 - **One Control Room** — loopback-only interactive command, topology, pressure, proof, and recovery console at `http://127.0.0.1:7888/`.
 
@@ -80,7 +80,7 @@ Setup EXE output path:
 
 ## Deploy
 
-Deployment is the same installer flow: it lays down the OASIS foundation under `C:\OASIS`, registers the patrol and Control Room scheduled tasks, creates the hash-chained ledger, and writes the certified checkpoint used for recovery.
+Deployment is the same installer flow: it lays down the OASIS foundation under `C:\OASIS`, registers the patrol and Control Room scheduled tasks, creates a local hash-chained ledger and a locally hash-checked checkpoint. These are not independently authenticated or externally witnessed recovery proofs.
 
 If the external SSD is not connected during installation, connect it later and run:
 
@@ -215,7 +215,7 @@ oasisctl braid-proof Pixel8
 oasisctl braid-proof Pixel8 \\NAS01\BRAID\proof-drop
 ```
 
-This creates signed-context evidence JSON suitable for cross-device transfer and later verification.
+This exports context and locally computed integrity evidence as JSON. It is not a cryptographic signature or independent third-party attestation.
 
 ### Continuous relay
 
