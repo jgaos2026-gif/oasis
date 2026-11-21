@@ -1112,10 +1112,12 @@ function Restore-Phoenix {
     if ($certificateSections.Count -eq 0 -or @($certificateSections | Where-Object { $_ -notin $allowedSections }).Count -gt 0) {
         throw 'Phoenix denied: checkpoint contains an unknown or empty section set.'
     }
-    $sections = if ($Mode -eq 'Sectional') {
-        if (!$Section) { throw 'Sectional mode requires -Section.' }
-        @($Section)
-    } else { $certificateSections }
+    $sections = @(
+        if ($Mode -eq 'Sectional') {
+            if (!$Section) { throw 'Sectional mode requires -Section.' }
+            $Section
+        } else { $certificateSections }
+    )
     foreach ($preflightName in $sections) {
         if ($preflightName -notin $allowedSections) { throw "Phoenix denied: section '$preflightName' is not an allowed restore target." }
         $preflightRecord = @($certificate.sections | Where-Object section -eq $preflightName)[0]
