@@ -261,10 +261,86 @@ function Test-TripleGate {
     [pscustomobject]@{ verification=$verification; validation=$validation; certification=$certification; passed=($verification -and $validation -and $certification) }
 }
 
+function Get-PhoenixTrustKeyPath {
+    if ($env:OASIS_PHOENIX_TRUST_KEY) { return $env:OASIS_PHOENIX_TRUST_KEY }
+    Join-Path $env:ProgramData 'JGA\OASIS\trust\phoenix.key'
+}
+
+function Initialize-PhoenixTrust {
+    [CmdletBinding()]
+    param()
+    $keyPath = Get-PhoenixTrustKeyPath
+    if (Test-Path -LiteralPath $keyPath -PathType Leaf) {
+        $existing = [IO.File]::ReadAllBytes($keyPath)
+        if ($existing.Length -ne 32) { throw 'Phoenix trust key exists but is invalid. Refusing automatic replacement.' }
+        return [pscustomobject]@{ initialized=$false; keyPath=$keyPath; reason='Existing key preserved' }
+    }
+    $parent = Split-Path -Parent $keyPath
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    $key = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($key) } finally { $rng.Dispose() }
+    [IO.File]::WriteAllBytes($keyPath,$key)
+    if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+        $acl = New-Object Security.AccessControl.FileSecurity
+        $acl.SetAccessRuleProtection($true,$false)
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        foreach ($sid in @($identity,[Security.Principal.SecurityIdentifier]::new('S-1-5-18'),[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) {
+            $rule = New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')
+            $acl.AddAccessRule($rule)
+        }
+        Set-Acl -LiteralPath $keyPath -AclObject $acl
+    }
+    [pscustomobject]@{ initialized=$true; keyPath=$keyPath; reason='Machine-local HMAC trust anchor created' }
+}
+
+function Get-PhoenixAttestationPath {
+    param([Parameter(Mandatory)][string]$Generation)
+    $keyPath = Get-PhoenixTrustKeyPath
+    Join-Path (Join-Path (Split-Path -Parent $keyPath) 'attestations') "$Generation.hmac.json"
+}
+
+function New-PhoenixAttestation {
+    param([Parameter(Mandatory)][string]$Generation,[Parameter(Mandatory)][string]$CertificatePath)
+    $keyPath = Get-PhoenixTrustKeyPath
+    if (!(Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Phoenix trust key is missing. Initialize trust before creating checkpoints.' }
+    $key = [IO.File]::ReadAllBytes($keyPath)
+    if ($key.Length -ne 32) { throw 'Phoenix trust key is invalid.' }
+    $bytes = [IO.File]::ReadAllBytes($CertificatePath)
+    $hmac = [Security.Cryptography.HMACSHA256]::new($key)
+    try { $signature = ([BitConverter]::ToString($hmac.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() } finally { $hmac.Dispose() }
+    $path = Get-PhoenixAttestationPath -Generation $Generation
+    New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+    [ordered]@{ schema=1; generation=$Generation; algorithm='HMAC-SHA256'; signature=$signature; createdUtc=[DateTime]::UtcNow.ToString('o') } |
+        ConvertTo-Json -Compress | Set-Content -LiteralPath $path -Encoding utf8
+    $path
+}
+
+function Test-PhoenixAttestation {
+    param([Parameter(Mandatory)][string]$Generation,[Parameter(Mandatory)][string]$CertificatePath)
+    $keyPath = Get-PhoenixTrustKeyPath
+    $attestationPath = Get-PhoenixAttestationPath -Generation $Generation
+    if (!(Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Phoenix denied: external trust key is missing.' }
+    if (!(Test-Path -LiteralPath $attestationPath -PathType Leaf)) { throw 'Phoenix denied: detached checkpoint attestation is missing.' }
+    $attestation = Get-Content -LiteralPath $attestationPath -Raw | ConvertFrom-Json
+    if ($attestation.generation -ne $Generation -or $attestation.algorithm -ne 'HMAC-SHA256') { throw 'Phoenix denied: attestation identity or algorithm mismatch.' }
+    $key = [IO.File]::ReadAllBytes($keyPath)
+    if ($key.Length -ne 32) { throw 'Phoenix denied: trust key has invalid length.' }
+    $bytes = [IO.File]::ReadAllBytes($CertificatePath)
+    $hmac = [Security.Cryptography.HMACSHA256]::new($key)
+    try { $expected = ([BitConverter]::ToString($hmac.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() } finally { $hmac.Dispose() }
+    if (![string]::Equals($expected,[string]$attestation.signature,[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Phoenix denied: checkpoint attestation verification failed.'
+    }
+    $true
+}
+
 function New-CertifiedCheckpoint {
     [CmdletBinding()]
     param([string[]]$Sections = @('Runtime','Config','Contracts'))
     $root = Get-OasisRoot
+    $trustKeyPath = Get-PhoenixTrustKeyPath
+    if (!(Test-Path -LiteralPath $trustKeyPath -PathType Leaf)) { throw 'Phoenix trust is not initialized. Run Initialize-PhoenixTrust first.' }
     $generation = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
     $target = Join-Path $root "checkpoints\$generation"
     New-Item $target -ItemType Directory -Force | Out-Null
@@ -280,9 +356,11 @@ function New-CertifiedCheckpoint {
         $sectionRecords += [pscustomobject]@{ section=$section; manifest=$expected; gates=$gate }
     }
     $certificate = [ordered]@{ schema=1; generation=$generation; createdUtc=[DateTime]::UtcNow.ToString('o'); sections=$sectionRecords; status='Certified' }
-    $certificate | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $target 'certificate.json') -Encoding utf8
+    $certificatePath = Join-Path $target 'certificate.json'
+    $certificate | ConvertTo-Json -Depth 12 | Set-Content $certificatePath -Encoding utf8
+    $attestationPath = New-PhoenixAttestation -Generation $generation -CertificatePath $certificatePath
     Set-Content (Join-Path $root 'checkpoints\LATEST') $generation -Encoding ascii
-    Write-NoTrustLedger -Domain Phoenix -Event 'CheckpointCertified' -Data @{generation=$generation; sections=$Sections} | Out-Null
+    Write-NoTrustLedger -Domain Phoenix -Event 'CheckpointAttested' -Data @{generation=$generation; sections=$Sections; attestation=$attestationPath; independentWitness=$false} | Out-Null
     $generation
 }
 
@@ -1015,6 +1093,7 @@ function Restore-Phoenix {
     if (!(Test-Path -LiteralPath $checkpoint -PathType Container)) { throw 'Phoenix denied: checkpoint generation does not exist.' }
     $certificatePath = Join-Path $checkpoint 'certificate.json'
     if (!(Test-Path -LiteralPath $certificatePath -PathType Leaf)) { throw 'Phoenix denied: checkpoint certificate is missing.' }
+    Test-PhoenixAttestation -Generation $Generation -CertificatePath $certificatePath | Out-Null
     $certificate = Get-Content -LiteralPath $certificatePath -Raw | ConvertFrom-Json
     if ($certificate.generation -ne $Generation -or $certificate.status -ne 'Certified') {
         throw 'Phoenix denied: checkpoint certificate identity/status mismatch.'
