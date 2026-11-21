@@ -92,7 +92,7 @@ if ($EnableSystemRestore) {
     try { Enable-ComputerRestore -Drive $env:SystemDrive } catch { Write-Warning "System Restore could not be enabled: $($_.Exception.Message)" }
 } else { Write-Host 'System Restore settings unchanged. Pass -EnableSystemRestore to request enablement.' }
 
-Write-Stage 'Certified baseline'
+Write-Stage 'Locally attested baseline'
 Import-Module "$InstallRoot\runtime\OASIS.Core.psm1" -Force
 Initialize-PhoenixTrust | Out-Null
 $generation = New-CertifiedCheckpoint
