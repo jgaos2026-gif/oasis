@@ -9,7 +9,7 @@ It implements the named OASIS roles as Windows automation:
 - **SB689 Stitchbridge** — the only governed crossing between the two sovereign patrol domains.
 - **SB670 Ledger** — append-only, hash-chained JSONL evidence.
 - **Memory Braid (identifier pending registry reconciliation)** — current tier display and storage paths are a policy view; automatic HOT/WARM/COLD workload migration is not implemented or performance-validated.
-- **Resource observation** — current physical-memory pressure classification; no validated system-wide RAM governor or freeze-prevention claim.
+- **Resource observation** — simple free-physical-memory threshold indicator; no commit/page-fault/disk-pressure diagnosis, validated system-wide RAM governor, or freeze-prevention claim.
 - **Phoenix recovery prototype** — operator-triggered restore from locally hash-checked checkpoints; checkpoint authenticity is not independently signed or witnessed.
 - **Node Brigades** — named software roles in the prototype; their labels do not imply independent agents, separate identities, or external certification.
 - **One Control Room** — loopback-only interactive command, topology, pressure, proof, and recovery console at `http://127.0.0.1:7888/`.
