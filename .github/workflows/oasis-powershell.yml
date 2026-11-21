@@ -67,4 +67,9 @@ jobs:
           else
             echo 'Append-only guard correctly rejected UPDATE'
           fi
-          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO $$ BEGIN IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_status'::regclass) THEN RAISE EXCEPTION 'RLS not enabled'; END IF; IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_events'::regclass) THEN RAISE EXCEPTION 'RLS not enabled'; END IF; END $$;"
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_status'::regclass) THEN RAISE EXCEPTION 'RLS not enabled on oasis_status'; END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_events'::regclass) THEN RAISE EXCEPTION 'RLS not enabled on oasis_events'; END IF;
+          END $$;
+          SQL
