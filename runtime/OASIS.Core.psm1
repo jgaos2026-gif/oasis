@@ -240,12 +240,17 @@ function Write-NoTrustLedger {
 
 function Get-FileManifest {
     param([Parameter(Mandatory)][string]$Path)
-    $resolved = (Resolve-Path $Path).Path
-    Get-ChildItem $resolved -File -Recurse | Sort-Object FullName | ForEach-Object {
+    $resolved = (Resolve-Path -LiteralPath $Path).Path
+    $items = @(Get-ChildItem -LiteralPath $resolved -Force -Recurse)
+    $reparsePoints = @($items | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 })
+    if ($reparsePoints.Count -gt 0) { throw 'Manifest denied: symbolic links and reparse points are not permitted in protected sections.' }
+    $items | Where-Object { !$_.PSIsContainer } | Sort-Object FullName | ForEach-Object {
+        $relative = $_.FullName.Substring($resolved.Length).TrimStart([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)
+        if ([IO.Path]::IsPathRooted($relative) -or $relative -split '[\\/]' -contains '..') { throw 'Manifest denied: unsafe relative path.' }
         [pscustomobject]@{
-            relativePath = $_.FullName.Substring($resolved.Length).TrimStart('\')
+            relativePath = $relative
             length = $_.Length
-            sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     }
 }
