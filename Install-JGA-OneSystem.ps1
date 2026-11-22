@@ -25,8 +25,8 @@ function Need([string]$Name) {
         throw "Required command missing: $Name. Install tools, reopen PowerShell 7, and rerun."
     }
 }
-function Run([string]$File,[string[]]$Args,[string]$Failure) {
-    & $File @Args
+function Run([string]$File,[string[]]$NativeArgs,[string]$Failure) {
+    & $File @NativeArgs
     if ($LASTEXITCODE -ne 0) { throw "$Failure (exit $LASTEXITCODE)." }
 }
 function Refresh-Path {
@@ -101,7 +101,7 @@ try {
     Write-Host '=== OASIS USER INSTALL ===' -ForegroundColor Cyan
     if (Test-Path $oasisInstall) {
         if (-not ((Test-Path (Join-Path $oasisInstall 'runtime\OASIS.Core.psm1')) -and
-                 (Test-Path (Join-Path $oasisInstall 'checkpoints\LATEST'))) {
+                 (Test-Path (Join-Path $oasisInstall 'checkpoints\LATEST')))) {
             throw "Existing OASIS target is not structurally verified: $oasisInstall. Inspect and back it up; no overwrite."
         }
         Add-Check 'OASIS installation' 'PRESERVED_EXISTING' "Existing OASIS installation retained: $oasisInstall."
