@@ -16,6 +16,8 @@ It implements the named OASIS roles as Windows automation:
 
 ## Unified JGA One-System installer (existing repositories)
 
+See [the One-System Integration Ledger](docs/ONE_SYSTEM_INTEGRATION_LEDGER.md) for the canonical component map, trust laws, evidence boundaries, and remaining integration gates.
+
 From the root of this existing OASIS checkout, open PowerShell 7 and run:
 
 ```powershell
