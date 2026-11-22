@@ -1,7 +1,7 @@
 name: OASIS PowerShell validation
 on:
   push:
-    branches: [repair/verified-baseline-2026-11-20]
+    branches: [main, repair/verified-baseline-2026-11-20]
   pull_request:
   workflow_dispatch:
 jobs:
@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
-          @('./runtime/OASIS.Core.psm1','./Install-OASIS-Pavilion.ps1','./tools/Install-JGADevStack.ps1') | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Severity Error,Warning }
+          @('./runtime/OASIS.Core.psm1','./Install-OASIS-Pavilion.ps1','./Install-OASIS-User.ps1','./Install-JGA-OneSystem.ps1','./tools/Install-JGADevStack.ps1') | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Severity Error,Warning }
   supabase-migrations:
     runs-on: ubuntu-latest
     services:
