@@ -51,16 +51,16 @@ try {
         if (-not $?) { throw 'JGA developer-stack installation failed.' }
         Update-ProcessPath
     } else {
-        Add-Check 'Developer tools' 'SKIPPED_BY_REQUEST' 'Prerequisites must already be available.'
+        Add-InstallerCheck 'Developer tools' 'SKIPPED_BY_REQUEST' 'Prerequisites must already be available.'
     }
     foreach ($name in @('git','py','python','code','node','npm')) { Assert-Command $name }
     Invoke-Native 'py' @('-3','-c','import sys; assert sys.version_info >= (3,10), sys.version') 'Python 3.10+ check failed'
-    Add-Check 'Developer tools' 'PASS' 'Git, Python 3.10+, VS Code, Node.js and npm are available.'
+    Add-InstallerCheck 'Developer tools' 'PASS' 'Git, Python 3.10+, VS Code, Node.js and npm are available.'
 
     Write-Host '=== EXISTING BCT SOURCE ===' -ForegroundColor Cyan
     if (-not (Test-Path (Join-Path $bctPath '.git'))) {
         if (Test-Path $bctPath) { throw "BCT path exists but is not a Git checkout: $bctPath. Nothing overwritten." }
-        Run 'git' @('clone','https://github.com/jgaos2026-gif/Braided-Computational-Topology-.git',$bctPath) 'BCT clone failed'
+        Invoke-Native 'git' @('clone','https://github.com/jgaos2026-gif/Braided-Computational-Topology-.git',$bctPath) 'BCT clone failed'
     } else {
         $origin = (& git -C $bctPath remote get-url origin).Trim()
         if ($origin -notmatch 'jgaos2026-gif/Braided-Computational-Topology-') {
@@ -69,22 +69,22 @@ try {
     }
     $branch = (& git -C $bctPath branch --show-current).Trim()
     if ($branch -ne 'main') { throw "BCT checkout is on '$branch', not main. No branch switch performed." }
-    Run 'git' @('-C',$bctPath,'fetch','origin','main') 'BCT fetch failed'
+    Invoke-Native 'git' @('-C',$bctPath,'fetch','origin','main') 'BCT fetch failed'
     $head = (& git -C $bctPath rev-parse HEAD).Trim()
     $remoteHead = (& git -C $bctPath rev-parse origin/main).Trim()
     if ($head -ne $remoteHead) {
         throw "BCT checkout differs from origin/main. Local=$head Remote=$remoteHead. No reset, pull, or overwrite performed."
     }
-    Add-Check 'BCT source baseline' 'PASS' "Existing main checkout retained at $head."
+    Add-InstallerCheck 'BCT source baseline' 'PASS' "Existing main checkout retained at $head."
 
     Write-Host '=== BCT TESTS BEFORE INSTALL ===' -ForegroundColor Cyan
     if (-not $SkipBCTTests) {
         Push-Location $bctPath
-        try { Run 'py' @('-3','-m','unittest','discover','-s','tests','-v') 'BCT unit tests failed' }
+        try { Invoke-Native 'py' @('-3','-m','unittest','discover','-s','tests','-v') 'BCT unit tests failed' }
         finally { Pop-Location }
-        Add-Check 'BCT unit tests' 'PASS' 'Full unittest discovery passed on this host.'
+        Add-InstallerCheck 'BCT unit tests' 'PASS' 'Full unittest discovery passed on this host.'
     } else {
-        Add-Check 'BCT unit tests' 'SKIPPED_BY_REQUEST' 'Not a passing release result.'
+        Add-InstallerCheck 'BCT unit tests' 'SKIPPED_BY_REQUEST' 'Not a passing release result.'
     }
 
     Write-Host '=== IROONLINK3 TESTS ===' -ForegroundColor Cyan
@@ -93,9 +93,9 @@ try {
         if (-not (Test-Path $verify)) { throw 'IROONLINK3 verification script is missing.' }
         & $verify
         if (-not $?) { throw 'IROONLINK3 verification failed.' }
-        Add-Check 'IROONLINK3 verification' 'PASS' 'Existing repository verification script passed.'
+        Add-InstallerCheck 'IROONLINK3 verification' 'PASS' 'Existing repository verification script passed.'
     } else {
-        Add-Check 'IROONLINK3 verification' 'SKIPPED_BY_REQUEST' 'Not a passing release result.'
+        Add-InstallerCheck 'IROONLINK3 verification' 'SKIPPED_BY_REQUEST' 'Not a passing release result.'
     }
 
     Write-Host '=== OASIS USER INSTALL ===' -ForegroundColor Cyan
@@ -104,19 +104,19 @@ try {
                  (Test-Path (Join-Path $oasisInstall 'checkpoints\LATEST')))) {
             throw "Existing OASIS target is not structurally verified: $oasisInstall. Inspect and back it up; no overwrite."
         }
-        Add-Check 'OASIS installation' 'PRESERVED_EXISTING' "Existing OASIS installation retained: $oasisInstall."
+        Add-InstallerCheck 'OASIS installation' 'PRESERVED_EXISTING' "Existing OASIS installation retained: $oasisInstall."
     } else {
         & (Join-Path $root 'Install-OASIS-User.ps1') -InstallRoot $oasisInstall -CreateDesktopShortcut
         if (-not $?) { throw 'OASIS user installation failed.' }
         if (-not (Test-Path (Join-Path $oasisInstall 'checkpoints\LATEST'))) {
             throw 'OASIS checkpoint pointer missing after installation.'
         }
-        Add-Check 'OASIS installation' 'PASS' "Installed and checkpoint pointer verified: $oasisInstall."
+        Add-InstallerCheck 'OASIS installation' 'PASS' "Installed and checkpoint pointer verified: $oasisInstall."
     }
 
     Write-Host '=== BCT COMPUTER INSTALL ===' -ForegroundColor Cyan
     if (Test-Path $bctInstall) {
-        Add-Check 'BCT Computer installation' 'PRESERVED_EXISTING' "Existing BCT install retained: $bctInstall."
+        Add-InstallerCheck 'BCT Computer installation' 'PRESERVED_EXISTING' "Existing BCT install retained: $bctInstall."
     } else {
         $installer = Join-Path $bctPath 'windows\Install-BCTComputer.ps1'
         if (-not (Test-Path $installer)) { throw 'Existing BCT Computer installer is missing.' }
@@ -125,7 +125,7 @@ try {
         if (-not (Test-Path (Join-Path $bctInstall 'bct_computer'))) {
             throw 'BCT package missing after installation.'
         }
-        Add-Check 'BCT Computer installation' 'PASS' "Installed: $bctInstall."
+        Add-InstallerCheck 'BCT Computer installation' 'PASS' "Installed: $bctInstall."
     }
 
     Write-Host '=== POST-INSTALL VERIFICATION ===' -ForegroundColor Cyan
@@ -138,13 +138,13 @@ try {
     if (@($required | Where-Object { -not $_ }).Count -gt 0) {
         throw 'Post-install verification failed for one or more foundation components.'
     }
-    Add-Check 'Installed foundation' 'PASS' 'OASIS module/checkpoint and BCT package/virtual environment verified.'
+    Add-InstallerCheck 'Installed foundation' 'PASS' 'OASIS module/checkpoint and BCT package/virtual environment verified.'
 
-    Add-Check 'AVA-to-OASIS end-to-end runtime bridge' 'NOT_IMPLEMENTED' 'Python AVA bridge, authenticated IPC and full OASIS runtime wiring remain incomplete.'
-    Add-Check 'Independent SB712 witness quorum' 'NOT_IMPLEMENTED' 'No independent quorum is claimed.'
-    Add-Check 'Phoenix sectional recovery' 'NOT_IMPLEMENTED' 'Full authorized sectional restore and independent post-restore validation remain open.'
-    Add-Check 'OS-level resource enforcement' 'NOT_IMPLEMENTED' 'Windows Job Object enforcement is not installed.'
-    Add-Check 'Target hardware performance tests' 'NOT_RUN' 'Must be measured on the actual machine.'
+    Add-InstallerCheck 'AVA-to-OASIS end-to-end runtime bridge' 'NOT_IMPLEMENTED' 'Python AVA bridge, authenticated IPC and full OASIS runtime wiring remain incomplete.'
+    Add-InstallerCheck 'Independent SB712 witness quorum' 'NOT_IMPLEMENTED' 'No independent quorum is claimed.'
+    Add-InstallerCheck 'Phoenix sectional recovery' 'NOT_IMPLEMENTED' 'Full authorized sectional restore and independent post-restore validation remain open.'
+    Add-InstallerCheck 'OS-level resource enforcement' 'NOT_IMPLEMENTED' 'Windows Job Object enforcement is not installed.'
+    Add-InstallerCheck 'Target hardware performance tests' 'NOT_RUN' 'Must be measured on the actual machine.'
 
     $report = [ordered]@{
         schema='JGA-OneSystem-InstallReport-v1'
@@ -168,7 +168,7 @@ try {
     Write-Warning 'Installed foundation is not a production-readiness or security-certification claim.'
 }
 catch {
-    Add-Check 'Installer execution' 'FAILED' $_.Exception.Message
+    Add-InstallerCheck 'Installer execution' 'FAILED' $_.Exception.Message
     $failure = [ordered]@{
         schema='JGA-OneSystem-InstallReport-v1'
         generated_utc=[DateTime]::UtcNow.ToString('o')
