@@ -21,8 +21,7 @@ See [the One-System Integration Ledger](docs/ONE_SYSTEM_INTEGRATION_LEDGER.md) f
 From the root of this existing OASIS checkout, open PowerShell 7 and run:
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\Install-JGA-OneSystem.ps1
+Set-ExecutionPolicy -Scope Process Bypass; .\Install-JGA-OneSystem.ps1
 ```
 
 This orchestrator uses the existing OASIS user installer, BCT Computer installer, developer-stack bootstrap, and IROONLINK3 verification script. It uses the existing BCT `main` checkout when present, fetches its origin, and stops rather than resetting or overwriting a checkout that differs from `origin/main`. It preserves existing OASIS/BCT install folders rather than replacing them. It runs BCT unit tests and IROONLINK3 verification before staging new installs, then writes `state/one-system-install-report.json`.
