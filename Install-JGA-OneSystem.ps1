@@ -142,6 +142,8 @@ try {
 
     Add-InstallerCheck 'AVA-to-OASIS end-to-end runtime bridge' 'NOT_IMPLEMENTED' 'Python AVA bridge, authenticated IPC and full OASIS runtime wiring remain incomplete.'
     Add-InstallerCheck 'Independent SB712 witness quorum' 'NOT_IMPLEMENTED' 'No independent quorum is claimed.'
+    Add-InstallerCheck 'Universal Braid two-node live handshake' 'NOT_VERIFIED' 'The protocol contract exists; physical bidirectional authentication, replay, disconnect and recovery proof are not established here.'
+    Add-InstallerCheck 'Clip Brick application adapters' 'NOT_IMPLEMENTED' 'Each application still requires an explicit OASIS capability manifest, adapter and admission tests.'
     Add-InstallerCheck 'Phoenix sectional recovery' 'NOT_IMPLEMENTED' 'Full authorized sectional restore and independent post-restore validation remain open.'
     Add-InstallerCheck 'OS-level resource enforcement' 'NOT_IMPLEMENTED' 'Windows Job Object enforcement is not installed.'
     Add-InstallerCheck 'Target hardware performance tests' 'NOT_RUN' 'Must be measured on the actual machine.'
