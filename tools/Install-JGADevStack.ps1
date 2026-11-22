@@ -12,6 +12,10 @@ if (!(Get-Command winget -ErrorAction SilentlyContinue)) { throw 'winget missing
 @('Microsoft.PowerShell','Microsoft.VisualStudioCode','Git.Git','Python.Python.3.14','OpenJS.NodeJS.LTS') | ForEach-Object { Install-Package $_ }
 New-Item -ItemType Directory -Path $Workspace -Force | Out-Null
 $tooling = Join-Path $Workspace 'tooling'; New-Item -ItemType Directory -Path $tooling -Force | Out-Null
+# Refresh this process after winget installs so the same installer run can see new tools.
+$machinePath = [Environment]::GetEnvironmentVariable('Path','Machine')
+$userPath = [Environment]::GetEnvironmentVariable('Path','User')
+$env:Path = @($machinePath,$userPath) -join ';'
 foreach ($cmd in @('pwsh','git','python','node','npm','code')) { if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd not visible. Reopen PowerShell and rerun." } }
 $nodeMajor = [int]((& node -p "process.versions.node.split('.')[0]"))
 if ($nodeMajor -lt 20) { throw 'Node.js 20+ required by Supabase CLI.' }
