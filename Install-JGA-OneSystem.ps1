@@ -17,19 +17,19 @@ $oasisInstall = Join-Path $workspacePath 'OASIS'
 $bctInstall = Join-Path $env:LOCALAPPDATA 'JGA\BCTComputer'
 $reportPath = Join-Path $root 'state\one-system-install-report.json'
 
-function Add-Check([string]$Name,[string]$Status,[string]$Detail) {
+function Add-InstallerCheck([string]$Name,[string]$Status,[string]$Detail) {
     $script:checks.Add([ordered]@{name=$Name;status=$Status;detail=$Detail})
 }
-function Need([string]$Name) {
+function Assert-Command([string]$Name) {
     if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
         throw "Required command missing: $Name. Install tools, reopen PowerShell 7, and rerun."
     }
 }
-function Run([string]$File,[string[]]$NativeArgs,[string]$Failure) {
+function Invoke-Native([string]$File,[string[]]$NativeArgs,[string]$Failure) {
     & $File @NativeArgs
     if ($LASTEXITCODE -ne 0) { throw "$Failure (exit $LASTEXITCODE)." }
 }
-function Refresh-Path {
+function Update-ProcessPath {
     $env:Path = @([Environment]::GetEnvironmentVariable('Path','Machine'),[Environment]::GetEnvironmentVariable('Path','User')) -join ';'
 }
 
@@ -41,20 +41,20 @@ try {
     }
     New-Item -ItemType Directory -Path $workspacePath -Force | Out-Null
     New-Item -ItemType Directory -Path (Split-Path $reportPath) -Force | Out-Null
-    Add-Check 'OASIS checkout' 'PASS' $root
+    Add-InstallerCheck 'OASIS checkout' 'PASS' $root
 
     Write-Host '=== DEVELOPER TOOLS ===' -ForegroundColor Cyan
     if (-not $SkipDevTools) {
         $devTools = Join-Path $root 'tools\Install-JGADevStack.ps1'
         if (-not (Test-Path $devTools)) { throw 'Existing JGA developer-stack installer is missing.' }
         & $devTools -Workspace $workspacePath
-        if ($LASTEXITCODE -ne 0) { throw 'JGA developer-stack installation failed.' }
-        Refresh-Path
+        if (-not $?) { throw 'JGA developer-stack installation failed.' }
+        Update-ProcessPath
     } else {
         Add-Check 'Developer tools' 'SKIPPED_BY_REQUEST' 'Prerequisites must already be available.'
     }
-    foreach ($name in @('git','py','python','code','node','npm')) { Need $name }
-    Run 'py' @('-3','-c','import sys; assert sys.version_info >= (3,10), sys.version') 'Python 3.10+ check failed'
+    foreach ($name in @('git','py','python','code','node','npm')) { Assert-Command $name }
+    Invoke-Native 'py' @('-3','-c','import sys; assert sys.version_info >= (3,10), sys.version') 'Python 3.10+ check failed'
     Add-Check 'Developer tools' 'PASS' 'Git, Python 3.10+, VS Code, Node.js and npm are available.'
 
     Write-Host '=== EXISTING BCT SOURCE ===' -ForegroundColor Cyan
@@ -92,7 +92,7 @@ try {
         $verify = Join-Path $root 'apps\iroonlink3-control-room\Verify-IROONLINK3.ps1'
         if (-not (Test-Path $verify)) { throw 'IROONLINK3 verification script is missing.' }
         & $verify
-        if ($LASTEXITCODE -ne 0) { throw 'IROONLINK3 verification failed.' }
+        if (-not $?) { throw 'IROONLINK3 verification failed.' }
         Add-Check 'IROONLINK3 verification' 'PASS' 'Existing repository verification script passed.'
     } else {
         Add-Check 'IROONLINK3 verification' 'SKIPPED_BY_REQUEST' 'Not a passing release result.'
@@ -107,7 +107,7 @@ try {
         Add-Check 'OASIS installation' 'PRESERVED_EXISTING' "Existing OASIS installation retained: $oasisInstall."
     } else {
         & (Join-Path $root 'Install-OASIS-User.ps1') -InstallRoot $oasisInstall -CreateDesktopShortcut
-        if ($LASTEXITCODE -ne 0) { throw 'OASIS user installation failed.' }
+        if (-not $?) { throw 'OASIS user installation failed.' }
         if (-not (Test-Path (Join-Path $oasisInstall 'checkpoints\LATEST'))) {
             throw 'OASIS checkpoint pointer missing after installation.'
         }
@@ -121,7 +121,7 @@ try {
         $installer = Join-Path $bctPath 'windows\Install-BCTComputer.ps1'
         if (-not (Test-Path $installer)) { throw 'Existing BCT Computer installer is missing.' }
         & $installer -InstallRoot $bctInstall
-        if ($LASTEXITCODE -ne 0) { throw 'BCT Computer installation failed.' }
+        if (-not $?) { throw 'BCT Computer installation failed.' }
         if (-not (Test-Path (Join-Path $bctInstall 'bct_computer'))) {
             throw 'BCT package missing after installation.'
         }
