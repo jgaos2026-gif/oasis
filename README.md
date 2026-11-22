@@ -20,7 +20,7 @@ From the root of this existing OASIS checkout, open PowerShell 7 and run:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\\Install-JGA-OneSystem.ps1
+.\Install-JGA-OneSystem.ps1
 ```
 
 This orchestrator uses the existing OASIS user installer, BCT Computer installer, developer-stack bootstrap, and IROONLINK3 verification script. It uses the existing BCT `main` checkout when present, fetches its origin, and stops rather than resetting or overwriting a checkout that differs from `origin/main`. It preserves existing OASIS/BCT install folders rather than replacing them. It runs BCT unit tests and IROONLINK3 verification before staging new installs, then writes `state/one-system-install-report.json`.
@@ -34,7 +34,7 @@ Optional switches: `-SkipDevTools`, `-SkipBCTTests`, and `-SkipIROONLINK3Tests`.
 Clone the isolated repair branch and enter the repository:
 
 ```powershell
-git clone -b repair/verified-baseline-2026-11-20 https://github.com/jgaos2026-gif/oasis.git "$HOME\JGA\oasis"
+git clone https://github.com/jgaos2026-gif/oasis.git "$HOME\JGA\oasis"
 Set-Location "$HOME\JGA\oasis"
 ```
 
@@ -47,7 +47,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 The bootstrap installs PowerShell 7, VS Code, Git, Python 3.14, Node.js LTS, recommended VS Code extensions, and a project-scoped Supabase CLI under `$HOME\JGA\tooling`. Close and reopen PowerShell if a newly installed command is not visible, then rerun the script. Open the workspace with `code .`; its VS Code settings select PowerShell 7 and add the local Supabase CLI to the integrated terminal PATH.
 
-After the development stack is installed and the installer has been reviewed, install the OASIS foundation from an elevated PowerShell 7 session:
+The unified user-level installer above is the recommended starting path. The elevated Pavilion installer below is a separate legacy/advanced path, not required for the first installation:
 
 ```powershell
 .\Install-OASIS-Pavilion.ps1 -SkipToolInstall
