@@ -14,6 +14,21 @@ It implements the named OASIS roles as Windows automation:
 - **Node Brigades** — named software roles in the prototype; their labels do not imply independent agents, separate identities, or external certification.
 - **One Control Room** — loopback-only interactive command, topology, pressure, proof, and recovery console at `http://127.0.0.1:7888/`.
 
+## Unified JGA One-System installer (existing repositories)
+
+From the root of this existing OASIS checkout, open PowerShell 7 and run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\Install-JGA-OneSystem.ps1
+```
+
+This orchestrator uses the existing OASIS user installer, BCT Computer installer, developer-stack bootstrap, and IROONLINK3 verification script. It uses the existing BCT `main` checkout when present, fetches its origin, and stops rather than resetting or overwriting a checkout that differs from `origin/main`. It preserves existing OASIS/BCT install folders rather than replacing them. It runs BCT unit tests and IROONLINK3 verification before staging new installs, then writes `state/one-system-install-report.json`.
+
+Optional switches: `-SkipDevTools`, `-SkipBCTTests`, and `-SkipIROONLINK3Tests`. Skipped tests are recorded as skipped, never passed.
+
+**Integration boundary:** this is a unified foundation installer, not proof that every designed subsystem is complete. The AVA-to-OASIS runtime bridge/authenticated IPC, independent SB712 quorum, full Phoenix sectional recovery, OS-level resource enforcement, and target-hardware performance tests remain open gates. The installer does not install a kernel driver, change Defender policy, enable remote access, or perform destructive recovery.
+
 ## Windows development stack and install
 
 Clone the isolated repair branch and enter the repository:
