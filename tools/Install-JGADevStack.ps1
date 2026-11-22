@@ -16,7 +16,7 @@ $tooling = Join-Path $Workspace 'tooling'; New-Item -ItemType Directory -Path $t
 $machinePath = [Environment]::GetEnvironmentVariable('Path','Machine')
 $userPath = [Environment]::GetEnvironmentVariable('Path','User')
 $env:Path = @($machinePath,$userPath) -join ';'
-foreach ($cmd in @('pwsh','git','python','node','npm','code')) { if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd not visible. Reopen PowerShell and rerun." } }
+foreach ($cmd in @('pwsh','git','py','python','node','npm','code')) { if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "$cmd not visible. Reopen PowerShell and rerun." } }
 $nodeMajor = [int]((& node -p "process.versions.node.split('.')[0]"))
 if ($nodeMajor -lt 20) { throw 'Node.js 20+ required by Supabase CLI.' }
 foreach ($ext in @('ms-vscode.powershell','ms-python.python','ms-python.vscode-pylance','bradlc.vscode-tailwindcss')) { & code --install-extension $ext --force; if ($LASTEXITCODE -ne 0) { throw "VS Code extension failed: $ext" } }
