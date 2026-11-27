@@ -95,3 +95,18 @@ jobs:
             IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.oasis_events'::regclass) THEN RAISE EXCEPTION 'RLS not enabled on oasis_events'; END IF;
           END $$;
           SQL
+
+  admission-typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check OASIS workspace
+        run: npm run typecheck
+      - name: Run Clip Brick admission tests
+        run: npm test -- packages/runtime/tests/clip-brick-admission.test.ts
