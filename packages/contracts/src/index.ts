@@ -1,4 +1,4 @@
-/** OASIS public contracts. These types describe requests and evidence; they do not grant authority. */
+/** OASIS admission contracts. Types describe evidence; they never grant authority. */
 
 export type TrustStage = "OBSERVED" | "VERIFY" | "VALIDATE" | "CERTIFY" | "COMMIT";
 export type BrickLifecycle = "PROPOSED" | "QUARANTINED" | "ADMITTED" | "REVOKED";
@@ -17,8 +17,10 @@ export interface OwnerAuthorization {
   readonly authorizationId: string;
   readonly subjectBrickId: string;
   readonly allowedCapabilities: readonly string[];
+  readonly issuedAt: string;
   readonly expiresAt: string;
   readonly signature: string;
+  readonly keyId: string;
 }
 
 export interface BrickEvidence {
@@ -29,10 +31,24 @@ export interface BrickEvidence {
   readonly notes?: string;
 }
 
-export interface CertificationWitness {
+/** A witness receipt is untrusted until the independent quorum verifier checks its signature and trust chain. */
+export interface WitnessAttestation {
   readonly witnessId: string;
+  readonly failureDomain: string;
+  readonly keyId: string;
   readonly evidenceDigest: string;
-  readonly certifiedAt: string;
+  readonly manifestDigest: string;
+  readonly policyDigest: string;
+  readonly signedAt: string;
+  readonly signature: string;
+}
+
+export interface WitnessQuorumCertificate {
+  readonly certificateId: string;
+  readonly attestations: readonly WitnessAttestation[];
+  readonly threshold: number;
+  readonly requiredFailureDomains: number;
+  readonly policyDigest: string;
 }
 
 export interface AdmissionRecord {
@@ -42,7 +58,8 @@ export interface AdmissionRecord {
   readonly evidenceId: string;
   readonly evidenceDigest: string;
   readonly authorizationId: string;
-  readonly witnessId: string;
+  readonly quorumCertificateId: string;
+  readonly witnessIds: readonly string[];
   readonly capabilities: readonly string[];
   readonly committedAt: string;
   readonly trustStage: "COMMIT";
