@@ -15,6 +15,8 @@ export interface AdmissionPorts {
   /** Independently hash/read the installed artifact; never trust a digest supplied by the candidate itself. */
   verifyEvidence(evidence: BrickEvidence, manifest: ClipBrickManifest): Promise<boolean>;
   validate(manifest: ClipBrickManifest, authorization: OwnerAuthorization, evidence: BrickEvidence, now: Date): Promise<{ ok: boolean; reason: string }>;
+  /** Collect a quorum certificate from witness services; returned receipts remain untrusted. */
+  getWitnessQuorum(manifest: ClipBrickManifest, evidence: BrickEvidence): Promise<WitnessQuorumCertificate | null>;
   /** Verify every witness signature, trust chain, revocation state, and administrative/failure-domain independence. */
   verifyWitnessQuorum(certificate: WitnessQuorumCertificate, manifest: ClipBrickManifest, evidence: BrickEvidence): Promise<boolean>;
   /** Load the durable admission ledger. Failure means the engine must not admit anything. */
@@ -156,7 +158,7 @@ export class ClipBrickAdmissionEngine {
         }
 
         stage = "CERTIFY";
-        const certificate = await this.ports.verifyWitnessQuorum(certificate, manifest, evidence);
+        const certificate = await this.ports.getWitnessQuorum(manifest, evidence);
         if (
           !objectLike(certificate) || !nonBlank(certificate.certificateId) ||
           !Array.isArray(certificate.attestations) || !Number.isInteger(certificate.threshold) ||
