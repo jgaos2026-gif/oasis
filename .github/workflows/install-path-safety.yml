@@ -1,0 +1,31 @@
+name: Installer path safety
+on:
+  pull_request:
+    paths:
+      - 'Install-JGA-OneSystem.ps1'
+      - 'Install-OASIS-User.ps1'
+      - 'tools/InstallPathSafety.ps1'
+      - 'tests/Test-InstallPathSafety.ps1'
+      - '.github/workflows/install-path-safety.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Install-JGA-OneSystem.ps1'
+      - 'Install-OASIS-User.ps1'
+      - 'tools/InstallPathSafety.ps1'
+      - 'tests/Test-InstallPathSafety.ps1'
+      - '.github/workflows/install-path-safety.yml'
+permissions:
+  contents: read
+jobs:
+  path-safety:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run install path safety tests
+        shell: pwsh
+        run: ./tests/Test-InstallPathSafety.ps1
