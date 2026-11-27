@@ -156,7 +156,7 @@ export class ClipBrickAdmissionEngine {
         }
 
         stage = "CERTIFY";
-        const certificate = await this.ports.getWitnessQuorum(manifest, evidence);
+        const certificate = await this.ports.verifyWitnessQuorum(certificate, manifest, evidence);
         if (
           !objectLike(certificate) || !nonBlank(certificate.certificateId) ||
           !Array.isArray(certificate.attestations) || !Number.isInteger(certificate.threshold) ||
