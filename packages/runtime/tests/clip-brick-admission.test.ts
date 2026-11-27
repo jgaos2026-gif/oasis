@@ -38,6 +38,7 @@ function ports(overrides: Partial<AdmissionPorts> = {}): AdmissionPorts {
     getWitnessQuorum: vi.fn(async () => quorum),
     verifyWitnessQuorum: vi.fn(async () => true),
     loadAdmissions: vi.fn(async () => []),
+    verifyStoredAdmission: vi.fn(async () => true),
     commitAdmission: vi.fn(async () => undefined),
     quarantine: vi.fn(async () => undefined),
     now: () => new Date("2026-11-27T00:00:02.000Z"),
@@ -62,6 +63,15 @@ describe("ClipBrickAdmissionEngine", () => {
     const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
     expect(result.admitted).toBe(false);
     expect(result.reason).toContain("admission disabled");
+    expect(p.commitAdmission).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when a persisted admission record cannot be reverified", async () => {
+    const persisted = { brickId: "brick.old", version: "1.0.0", manifestDigest: "m", evidenceId: "e", evidenceDigest: "d", authorizationId: "a", quorumCertificateId: "q", witnessIds: ["w1", "w2"], capabilities: [], committedAt: "2026-11-26T00:00:00.000Z", trustStage: "COMMIT" as const };
+    const p = ports({ loadAdmissions: vi.fn(async () => [persisted]), verifyStoredAdmission: vi.fn(async () => false) });
+    const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
+    expect(result.admitted).toBe(false);
+    expect(result.reason).toContain("Stored admission verification failed");
     expect(p.commitAdmission).not.toHaveBeenCalled();
   });
 
