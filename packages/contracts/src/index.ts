@@ -1,7 +1,7 @@
 /** OASIS admission contracts. Types describe evidence; they never grant authority. */
 
 export type TrustStage = "OBSERVED" | "VERIFY" | "VALIDATE" | "CERTIFY" | "COMMIT";
-export type BrickLifecycle = "PROPOSED" | "QUARANTINED" | "ADMITTED" | "REVOKED";
+export type BrickLifecycle = "PROPOSED" | "QUARANTINED" | "QUARANTINE_FAILED" | "ADMITTED" | "REVOKED";
 
 export interface ClipBrickManifest {
   readonly brickId: string;
