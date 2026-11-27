@@ -85,7 +85,7 @@ describe("ClipBrickAdmissionEngine", () => {
   });
 
   it("rejects duplicate witness identities and insufficient failure domains", async () => {
-    const duplicate = { ...quorum, attestations: [quorum.attestations[0], { ...quorum.attestations[1], witnessId: "witness-a", failureDomain: "admin-b/machine-b" }] };
+    const duplicate = { ...quorum, attestations: [quorum.attestations[0]!, { ...quorum.attestations[1]!, witnessId: "witness-a", failureDomain: "admin-b/machine-b" }] };
     const p = ports({ getWitnessQuorum: vi.fn(async () => duplicate) });
     const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
     expect(result.admitted).toBe(false);
