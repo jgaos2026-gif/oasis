@@ -21,8 +21,10 @@ export interface AdmissionPorts {
   verifyWitnessQuorum(certificate: WitnessQuorumCertificate, manifest: ClipBrickManifest, evidence: BrickEvidence): Promise<boolean>;
   /** Load the durable admission ledger. Failure means the engine must not admit anything. */
   loadAdmissions(): Promise<readonly AdmissionRecord[]>;
-  /** Atomic, durable, monotonic commit. Must reject rollback/replay and fsync the evidence before resolving. */
-  commitAdmission(record: AdmissionRecord): Promise<void>;
+  /** Verify persisted records, including their signatures, revocation state, and evidence references, before trusting cache hydration. */
+  verifyStoredAdmission(record: AdmissionRecord): Promise<boolean>;
+  /** Atomic, durable, monotonic commit of record plus original signed authorization, artifact evidence, and quorum certificate. */
+  commitAdmission(record: AdmissionRecord, bundle: AdmissionEvidenceBundle, certificate: WitnessQuorumCertificate): Promise<void>;
   /** Durable quarantine write. Must preserve the rejected bundle and reason across restart. */
   quarantine(bundle: AdmissionEvidenceBundle, reason: string): Promise<void>;
   now?: () => Date;
@@ -59,6 +61,7 @@ export class ClipBrickAdmissionEngine {
           if (!nonBlank(record.brickId) || seen.has(record.brickId) || record.trustStage !== "COMMIT") {
             throw new Error("Durable admission ledger contains malformed or duplicate records");
           }
+          if (!(await this.ports.verifyStoredAdmission(record))) throw new Error(`Stored admission verification failed for ${record.brickId}`);
           seen.add(record.brickId);
           this.admitted.set(record.brickId, Object.freeze({ ...record, capabilities: Object.freeze([...record.capabilities]), witnessIds: Object.freeze([...record.witnessIds]) }));
         }
@@ -192,7 +195,7 @@ export class ClipBrickAdmissionEngine {
         });
 
         stage = "COMMIT";
-        await this.ports.commitAdmission(record);
+        await this.ports.commitAdmission(record, bundle, certificate);
         this.admitted.set(manifest.brickId, record);
         return { admitted: true, lifecycle: "ADMITTED", stage, reason: "Brick admitted after verified Owner authorization, artifact evidence, quorum certification, and durable commit", record };
       } catch (error) {
