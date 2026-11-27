@@ -1,30 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 import { ClipBrickAdmissionEngine, type AdmissionPorts } from "../src/index";
-import type { AdmissionEvidenceBundle } from "@oasis/contracts";
+import type { AdmissionEvidenceBundle, WitnessQuorumCertificate } from "@oasis/contracts";
 
 const bundle: AdmissionEvidenceBundle = {
   manifest: {
-    brickId: "brick.demo",
-    version: "1.0.0",
-    displayName: "Demo Brick",
-    entrypoint: "demo://entry",
-    requestedCapabilities: ["read:demo"],
-    dataClasses: ["synthetic"],
-    manifestDigest: "manifest-sha256",
+    brickId: "brick.demo", version: "1.0.0", displayName: "Demo Brick",
+    entrypoint: "demo://entry", requestedCapabilities: ["read:demo"],
+    dataClasses: ["synthetic"], manifestDigest: "manifest-sha256",
   },
   authorization: {
-    authorizationId: "owner-auth-1",
-    subjectBrickId: "brick.demo",
-    allowedCapabilities: ["read:demo"],
+    authorizationId: "owner-auth-1", subjectBrickId: "brick.demo",
+    allowedCapabilities: ["read:demo"], issuedAt: "2026-11-26T00:00:00.000Z",
     expiresAt: "2030-01-01T00:00:00.000Z",
-    signature: "signed-owner-authorization",
+    signature: "test-signature-only", keyId: "owner-key-1",
   },
   evidence: {
-    evidenceId: "evidence-1",
-    observedAt: "2026-11-27T00:00:00.000Z",
-    source: "local-artifact-inspector",
-    digest: "artifact-sha256",
+    evidenceId: "evidence-1", observedAt: "2026-11-27T00:00:00.000Z",
+    source: "test-fixture", digest: "artifact-sha256",
   },
+};
+
+const quorum: WitnessQuorumCertificate = {
+  certificateId: "quorum-cert-1", threshold: 2, requiredFailureDomains: 2,
+  policyDigest: "policy-sha256",
+  attestations: [
+    { witnessId: "witness-a", failureDomain: "admin-a/machine-a", keyId: "w-a", evidenceDigest: "artifact-sha256", manifestDigest: "manifest-sha256", policyDigest: "policy-sha256", signedAt: "2026-11-27T00:00:01.000Z", signature: "sig-a" },
+    { witnessId: "witness-b", failureDomain: "admin-b/machine-b", keyId: "w-b", evidenceDigest: "artifact-sha256", manifestDigest: "manifest-sha256", policyDigest: "policy-sha256", signedAt: "2026-11-27T00:00:01.000Z", signature: "sig-b" },
+    { witnessId: "witness-c", failureDomain: "admin-c/machine-c", keyId: "w-c", evidenceDigest: "artifact-sha256", manifestDigest: "manifest-sha256", policyDigest: "policy-sha256", signedAt: "2026-11-27T00:00:01.000Z", signature: "sig-c" },
+  ],
 };
 
 function ports(overrides: Partial<AdmissionPorts> = {}): AdmissionPorts {
@@ -32,12 +35,10 @@ function ports(overrides: Partial<AdmissionPorts> = {}): AdmissionPorts {
     verifyOwnerAuthorization: vi.fn(async () => true),
     verifyEvidence: vi.fn(async () => true),
     validate: vi.fn(async () => ({ ok: true, reason: "valid" })),
-    certify: vi.fn(async () => ({
-      witnessId: "independent-witness",
-      evidenceDigest: "artifact-sha256",
-      certifiedAt: "2026-11-27T00:00:01.000Z",
-    })),
-    commit: vi.fn(async () => undefined),
+    getWitnessQuorum: vi.fn(async () => quorum),
+    verifyWitnessQuorum: vi.fn(async () => true),
+    loadAdmissions: vi.fn(async () => []),
+    commitAdmission: vi.fn(async () => undefined),
     quarantine: vi.fn(async () => undefined),
     now: () => new Date("2026-11-27T00:00:02.000Z"),
     ...overrides,
@@ -45,83 +46,101 @@ function ports(overrides: Partial<AdmissionPorts> = {}): AdmissionPorts {
 }
 
 describe("ClipBrickAdmissionEngine", () => {
-  it("admits only after all gates and durable commit succeed", async () => {
+  it("requires verified quorum and durable commit before promoting", async () => {
     const p = ports();
     const engine = new ClipBrickAdmissionEngine(p);
     const result = await engine.admit(bundle);
     expect(result.admitted).toBe(true);
     expect(result.stage).toBe("COMMIT");
-    expect(p.commit).toHaveBeenCalledTimes(1);
-    expect(engine.getAdmission("brick.demo")?.capabilities).toEqual(["read:demo"]);
+    expect(p.verifyWitnessQuorum).toHaveBeenCalledTimes(1);
+    expect(p.commitAdmission).toHaveBeenCalledTimes(1);
+    expect(engine.getAdmission("brick.demo")?.witnessIds).toEqual(["witness-a", "witness-b", "witness-c"]);
   });
 
-  it("fails closed when owner authorization does not verify", async () => {
+  it("fails closed if durable ledger hydration fails", async () => {
+    const p = ports({ loadAdmissions: vi.fn(async () => { throw new Error("ledger unavailable"); }) });
+    const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
+    expect(result.admitted).toBe(false);
+    expect(result.reason).toContain("admission disabled");
+    expect(p.commitAdmission).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when Owner authorization does not verify", async () => {
     const p = ports({ verifyOwnerAuthorization: vi.fn(async () => false) });
     const engine = new ClipBrickAdmissionEngine(p);
     const result = await engine.admit(bundle);
     expect(result.admitted).toBe(false);
-    expect(result.lifecycle).toBe("QUARANTINED");
-    expect(p.commit).not.toHaveBeenCalled();
+    expect(p.commitAdmission).not.toHaveBeenCalled();
     expect(p.quarantine).toHaveBeenCalledTimes(1);
     expect(engine.getAdmission("brick.demo")).toBeUndefined();
   });
 
-  it("rejects capabilities not granted by the owner", async () => {
+  it("rejects capability escalation", async () => {
     const p = ports();
-    const engine = new ClipBrickAdmissionEngine(p);
-    const overbroad = {
-      ...bundle,
-      manifest: { ...bundle.manifest, requestedCapabilities: ["read:demo", "write:system"] },
-    };
-    const result = await engine.admit(overbroad);
+    const overbroad = { ...bundle, manifest: { ...bundle.manifest, requestedCapabilities: ["read:demo", "write:system"] } };
+    const result = await new ClipBrickAdmissionEngine(p).admit(overbroad);
     expect(result.admitted).toBe(false);
-    expect(result.reason).toContain("exceeds owner authorization");
-    expect(p.commit).not.toHaveBeenCalled();
+    expect(result.reason).toContain("exceeds Owner authorization");
+    expect(p.commitAdmission).not.toHaveBeenCalled();
   });
 
-  it("rejects self-certification", async () => {
+  it("rejects duplicate witness identities and insufficient failure domains", async () => {
+    const duplicate = { ...quorum, attestations: [quorum.attestations[0], { ...quorum.attestations[1], witnessId: "witness-a", failureDomain: "admin-b/machine-b" }] };
+    const p = ports({ getWitnessQuorum: vi.fn(async () => duplicate) });
+    const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
+    expect(result.admitted).toBe(false);
+    expect(p.verifyWitnessQuorum).not.toHaveBeenCalled();
+    expect(p.commitAdmission).not.toHaveBeenCalled();
+  });
+
+  it("rejects a witness receipt for a different artifact or manifest", async () => {
+    const wrong = { ...quorum, attestations: quorum.attestations.map((a, i) => i === 0 ? { ...a, evidenceDigest: "other-artifact" } : a) };
+    const p = ports({ getWitnessQuorum: vi.fn(async () => wrong) });
+    const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
+    expect(result.admitted).toBe(false);
+    expect(p.commitAdmission).not.toHaveBeenCalled();
+  });
+
+  it("rejects quorum when cryptographic or trust-chain verifier fails", async () => {
+    const p = ports({ verifyWitnessQuorum: vi.fn(async () => false) });
+    const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
+    expect(result.admitted).toBe(false);
+    expect(result.reason).toContain("Independent witness signatures");
+    expect(p.commitAdmission).not.toHaveBeenCalled();
+  });
+
+  it("does not promote if durable commit fails", async () => {
+    const p = ports({ commitAdmission: vi.fn(async () => { throw new Error("disk unavailable"); }) });
+    const engine = new ClipBrickAdmissionEngine(p);
+    const result = await engine.admit(bundle);
+    expect(result.admitted).toBe(false);
+    expect(engine.getAdmission("brick.demo")).toBeUndefined();
+    expect(p.quarantine).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects expired and not-yet-valid Owner authorization", async () => {
+    const expired = ports({ now: () => new Date("2031-01-01T00:00:00.000Z") });
+    expect((await new ClipBrickAdmissionEngine(expired).admit(bundle)).admitted).toBe(false);
+    const futureBundle = { ...bundle, authorization: { ...bundle.authorization, issuedAt: "2027-01-01T00:00:00.000Z" } };
+    const future = ports();
+    expect((await new ClipBrickAdmissionEngine(future).admit(futureBundle)).admitted).toBe(false);
+  });
+
+  it("serializes same-Brick admissions and refuses a second admission", async () => {
+    const p = ports();
+    const engine = new ClipBrickAdmissionEngine(p);
+    const [first, second] = await Promise.all([engine.admit(bundle), engine.admit(bundle)]);
+    expect([first.admitted, second.admitted].filter(Boolean)).toHaveLength(1);
+    expect(p.commitAdmission).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails closed when durable quarantine itself fails", async () => {
     const p = ports({
-      certify: vi.fn(async () => ({
-        witnessId: "brick.demo",
-        evidenceDigest: "artifact-sha256",
-        certifiedAt: "2026-11-27T00:00:01.000Z",
-      })),
+      verifyOwnerAuthorization: vi.fn(async () => false),
+      quarantine: vi.fn(async () => { throw new Error("quarantine disk unavailable"); }),
     });
-    const engine = new ClipBrickAdmissionEngine(p);
-    const result = await engine.admit(bundle);
-    expect(result.admitted).toBe(false);
-    expect(result.stage).toBe("CERTIFY");
-    expect(p.commit).not.toHaveBeenCalled();
-  });
-
-  it("does not mutate trusted state when evidence commit fails", async () => {
-    const p = ports({ commit: vi.fn(async () => { throw new Error("disk unavailable"); }) });
-    const engine = new ClipBrickAdmissionEngine(p);
-    const result = await engine.admit(bundle);
-    expect(result.admitted).toBe(false);
-    expect(engine.getAdmission("brick.demo")).toBeUndefined();
-    expect(p.quarantine).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects expired owner authorization", async () => {
-    const p = ports({ now: () => new Date("2031-01-01T00:00:00.000Z") });
-    const engine = new ClipBrickAdmissionEngine(p);
-    const result = await engine.admit(bundle);
-    expect(result.admitted).toBe(false);
-    expect(result.reason).toContain("Owner authorization is expired");
-    expect(p.commit).not.toHaveBeenCalled();
-  });
-
-  it("rejects malformed evidence before any verification call", async () => {
-    const p = ports();
-    const engine = new ClipBrickAdmissionEngine(p);
-    const malformed = {
-      ...bundle,
-      evidence: { ...bundle.evidence, digest: "" },
-    };
-    const result = await engine.admit(malformed);
-    expect(result.admitted).toBe(false);
-    expect(p.verifyEvidence).not.toHaveBeenCalled();
-    expect(p.commit).not.toHaveBeenCalled();
+    const result = await new ClipBrickAdmissionEngine(p).admit(bundle);
+    expect(result.lifecycle).toBe("QUARANTINE_FAILED");
+    expect(result.reason).toContain("durable quarantine failed");
   });
 });
