@@ -22,7 +22,7 @@ A same-process mutex prevents duplicate admissions for one Brick inside one runt
 - Different witness IDs alone do not prove independent control. The verifier must validate independently administered keys and failure domains, not trust self-declared labels.
 - No operating-system permissions or sandbox are granted here.
 - Duplicate Brick identity is rejected. Replacement requires a separately authorized revoke-and-re-admit workflow, which is not implemented in this reference.
-- The in-memory map is only a cache. The durable ledger is authoritative and must be loaded before admission.
+- The in-memory map is only a cache. The durable ledger is authoritative, must be loaded before admission, and every loaded record must pass a stored-record verification adapter before becoming trusted.
 - If ledger hydration fails, admission is disabled. If quarantine persistence fails, the result is explicitly `QUARANTINE_FAILED`.
 
 ## Required production adapters (not supplied by this PR)
@@ -31,7 +31,7 @@ A same-process mutex prevents duplicate admissions for one Brick inside one runt
 2. Artifact inspection and hashing outside the candidate Brick.
 3. Independent witness services with separate administrators, keys, and failure domains.
 4. Cryptographic quorum verification with threshold and anti-replay enforcement.
-5. Durable admission ledger with atomic write, fsync, monotonic sequence, uniqueness, and cross-process concurrency control.
+5. Durable admission ledger with atomic write, fsync, monotonic sequence, uniqueness, cross-process concurrency control, and stored-record re-verification. The commit must persist the complete original authorization, evidence bundle, and quorum certificate alongside the admission record.
 6. Durable quarantine storage, retention, retrieval, and integrity verification.
 7. Explicit revocation, authorized replacement, rollback, and post-recovery re-verification.
 8. OS-level least-privilege sandbox and capability enforcement.
