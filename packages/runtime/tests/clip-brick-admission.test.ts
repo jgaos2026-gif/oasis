@@ -47,6 +47,16 @@ function ports(overrides: Partial<AdmissionPorts> = {}): AdmissionPorts {
 }
 
 describe("ClipBrickAdmissionEngine", () => {
+  it("does not expose an empty ledger before durable hydration completes", async () => {
+    const p = ports();
+    const engine = new ClipBrickAdmissionEngine(p);
+    expect(() => engine.getAdmission("brick.demo")).toThrow("await ready()");
+    expect(() => engine.listAdmissions()).toThrow("await ready()");
+    await engine.ready();
+    expect(engine.getAdmission("brick.demo")).toBeUndefined();
+    expect(engine.listAdmissions()).toEqual([]);
+  });
+
   it("requires verified quorum and durable commit before promoting", async () => {
     const p = ports();
     const engine = new ClipBrickAdmissionEngine(p);
