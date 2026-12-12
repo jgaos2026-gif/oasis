@@ -46,6 +46,7 @@ function uniqueNonBlank(values: unknown): values is readonly string[] {
 export class ClipBrickAdmissionEngine {
   private readonly admitted = new Map<string, AdmissionRecord>();
   private initialization?: Promise<void>;
+  private initialized = false;
   private readonly locks = new Map<string, Promise<void>>();
 
   constructor(private readonly ports: AdmissionPorts) {}
@@ -64,17 +65,20 @@ export class ClipBrickAdmissionEngine {
           seen.add(record.brickId);
           this.admitted.set(record.brickId, Object.freeze({ ...record, capabilities: Object.freeze([...record.capabilities]), witnessIds: Object.freeze([...record.witnessIds]) }));
         }
+        this.initialized = true;
       })();
     }
     await this.initialization;
   }
 
   getAdmission(brickId: string): AdmissionRecord | undefined {
+    if (!this.initialized) throw new Error("Admission ledger is not ready; await ready() before reading admissions");
     const record = this.admitted.get(brickId);
     return record ? Object.freeze({ ...record, capabilities: Object.freeze([...record.capabilities]), witnessIds: Object.freeze([...record.witnessIds]) }) : undefined;
   }
 
   listAdmissions(): readonly AdmissionRecord[] {
+    if (!this.initialized) throw new Error("Admission ledger is not ready; await ready() before reading admissions");
     return Object.freeze([...this.admitted.values()].map((record) => Object.freeze({ ...record, capabilities: Object.freeze([...record.capabilities]), witnessIds: Object.freeze([...record.witnessIds]) })));
   }
 
