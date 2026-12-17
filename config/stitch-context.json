@@ -1,0 +1,58 @@
+{
+  "protocol": [
+    {
+      "name": "Sovereign Stitch",
+      "version": "v1",
+      "rules": [
+        "Connectivity is not trust.",
+        "No AI or subsystem may self-certify.",
+        "Unverified memory enters as candidate state and is staged before trust promotion.",
+        "Quarantine before repair; checkpoint before change; re-verify after repair; re-certify before trusted re-entry.",
+        "Failed or conflicting evidence remains visible.",
+        "Sensitive local data stays local unless explicitly authorized."
+      ]
+    }
+  ],
+  "architecture": [
+    {
+      "system": "OASIS",
+      "roles": {
+        "IronLink3": "local heartbeat, health transport, telemetry, and machine-state observation",
+        "SB688 Guardian": "integrity patrol, drift detection, evidence capture, and quarantine support",
+        "SB689 Stitchbridge": "governed crossing between sovereign patrol domains",
+        "SB670 Ledger": "append-only hash-chained evidence lineage",
+        "SB712 Memory Braid": "verified hot/warm/cold memory staging and retrieval",
+        "SBT800": "resource governor and low-memory policy",
+        "Phoenix Triad": "governed sectional, setback, and foundation recovery",
+        "Node Brigades": "Hunter, Watchdog, Anchor, Cleaner, Cooler, Verification, Validation, and Certification roles",
+        "One Control Room": "local-first command, topology, proof, patrol, checkpoint, braid, and recovery interface"
+      }
+    }
+  ],
+  "journey": [
+    {
+      "type": "founder-approved-context",
+      "summary": "OASIS and the Sovereign Stitch are being built as a continuity-focused, verification-first architecture intended to let different AI systems and business bricks share governed knowledge without collapsing their sovereignty or evidence boundaries. The project has evolved from isolated components into a braided architecture with explicit memory, integrity, recovery, and federation roles."
+    }
+  ],
+  "mission": [
+    {
+      "summary": "Build a vendor-neutral governed AI memory fabric where authorized models can receive scoped context, understand the Sovereign Stitch protocol and project direction, contribute candidate knowledge, preserve lineage, and safely hand work to another authorized model.",
+      "principle": "shared knowledge, preserved sovereignty, verified memory, continuous lineage"
+    }
+  ],
+  "working": [
+    {
+      "status": "active-development",
+      "focus": "Implement the Sovereign Stitch AI gateway, memory ingress/egress, capability boundaries, evidence lineage, and future adapters for external AI providers and OASIS bricks."
+    }
+  ],
+  "evidence": [],
+  "boundaries": [
+    "Context packages distinguish current implementation from future goals and narrative context.",
+    "External AIs receive minimum necessary context for the authorized task.",
+    "Candidate memory cannot write directly to certified memory.",
+    "The public AI gateway does not grant certification, recovery, deployment, payment, messaging, connector, or arbitrary external-action authority.",
+    "Customer and brick isolation remains in force."
+  ]
+}
