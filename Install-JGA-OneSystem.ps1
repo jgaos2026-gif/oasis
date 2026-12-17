@@ -13,7 +13,7 @@ $started = [DateTime]::UtcNow
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $workspacePath = [IO.Path]::GetFullPath($Workspace)
 $bctPath = Join-Path $workspacePath 'BCT'
-$oasisInstall = Join-Path $workspacePath 'OASIS'
+$oasisInstall = Join-Path $workspacePath 'OASIS-Runtime'
 $bctInstall = Join-Path $env:LOCALAPPDATA 'JGA\BCTComputer'
 $reportPath = Join-Path $root 'state\one-system-install-report.json'
 
@@ -39,6 +39,10 @@ try {
     if (-not (Test-Path (Join-Path $root 'Install-OASIS-User.ps1'))) {
         throw 'Run this script from the root of the existing jgaos2026-gif/oasis checkout.'
     }
+    $pathSafety = Join-Path $root 'tools\InstallPathSafety.ps1'
+    if (-not (Test-Path -LiteralPath $pathSafety)) { throw 'Install path safety helper is missing.' }
+    . $pathSafety
+    $oasisInstall = Assert-InstallPathDoesNotOverlapSource -InstallPath $oasisInstall -SourcePath $root
     New-Item -ItemType Directory -Path $workspacePath -Force | Out-Null
     New-Item -ItemType Directory -Path (Split-Path $reportPath) -Force | Out-Null
     Add-InstallerCheck 'OASIS checkout' 'PASS' $root

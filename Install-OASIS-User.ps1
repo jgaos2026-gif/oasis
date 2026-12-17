@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [string]$InstallRoot = (Join-Path $HOME 'JGA\OASIS'),
+    [string]$InstallRoot = (Join-Path $HOME 'JGA\OASIS-Runtime'),
     [switch]$CreateDesktopShortcut
 )
 $ErrorActionPreference = 'Stop'
@@ -20,12 +20,14 @@ function Assert-SafeUserPath([string]$Path) {
 }
 
 $packageRoot = (Resolve-Path -LiteralPath (Split-Path -Parent $MyInvocation.MyCommand.Path)).Path
-foreach ($required in @('runtime\OASIS.Core.psm1','config\oasis.config.json','contracts')) {
+foreach ($required in @('runtime\OASIS.Core.psm1','config\oasis.config.json','contracts','tools\InstallPathSafety.ps1')) {
     if (!(Test-Path -LiteralPath (Join-Path $packageRoot $required))) {
         throw "Package is incomplete: missing $required"
     }
 }
+. (Join-Path $packageRoot 'tools\InstallPathSafety.ps1')
 $target = Assert-SafeUserPath $InstallRoot
+$target = Assert-InstallPathDoesNotOverlapSource -InstallPath $target -SourcePath $packageRoot
 if (Test-Path -LiteralPath $target) {
     $existing = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction Stop)
     if ($existing.Count -gt 0) {
