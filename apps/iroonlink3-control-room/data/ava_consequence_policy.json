@@ -1,0 +1,77 @@
+{
+  "id": "AVA_GEOMETRY_OF_CONSEQUENCE_POLICY",
+  "version": "1.1.0",
+  "scope": ["JGA_BRICK_ONE_CLIP"],
+  "mode": "RECOMMENDATION_ONLY",
+  "core_rules": [
+    "FORECAST_IS_NOT_FACT",
+    "CHAOS_ANALYSIS_IS_SIMULATION_EVIDENCE",
+    "NO_PREDICTION_BECOMES_ACTION_WITHOUT_VERIFICATION",
+    "NO_SELF_CERTIFICATION",
+    "FAILED_PREDICTIONS_REMAIN_VISIBLE",
+    "CATASTROPHIC_DOWNSIDE_CAN_VETO_POSITIVE_EV",
+    "LOW_CONFIDENCE_FORECASTS_CANNOT_EXECUTE",
+    "CHAOS_EVIDENCE_CAN_DOWNGRADE_BUT_NEVER_UPGRADE_AUTHORITY"
+  ],
+  "decision_classes": [
+    "LINEAR_RIPPLE",
+    "NETWORK_PROPAGATION",
+    "NONLINEAR_SENSITIVITY",
+    "HIGH_UNCERTAINTY"
+  ],
+  "required_analysis": [
+    "expected_value",
+    "best_case",
+    "base_case",
+    "worst_case",
+    "first_order_effects",
+    "second_order_effects",
+    "third_order_effects",
+    "network_coefficient",
+    "sensitivity_score",
+    "reversibility",
+    "evidence_count",
+    "confidence"
+  ],
+  "chaos_analysis": {
+    "enabled": true,
+    "evidence_class": "SIMULATION",
+    "initial_condition_perturbation": true,
+    "trajectory_divergence": true,
+    "lyapunov_style_rate": true,
+    "tipping_point_detection": true,
+    "attractor_pattern_detection": true,
+    "default_steps": 24,
+    "default_perturbation": 0.000001,
+    "divergence_threshold": 25.0,
+    "lyapunov_style_threshold": 0.05,
+    "unstable_reversible_action": "CONTROLLED_TEST",
+    "unstable_irreversible_action": "HOLD",
+    "literal_market_model_claim_allowed": false
+  },
+  "recommendations": ["RECOMMEND", "CONTROLLED_TEST", "HOLD", "VETO"],
+  "authority": {
+    "AVA": ["ANALYZE", "SIMULATE", "RECOMMEND", "REQUEST_ACTION"],
+    "ORION": ["SUPPLY_MARKET_PRIORS", "SUPPLY_SCENARIOS"],
+    "SENTINEL": ["VERIFY_RESULT_QUALITY"],
+    "VERA": ["APPROVE", "VETO"],
+    "QUBEX": ["INDEPENDENT_CROSS_VALIDATE"],
+    "SOVEREIGN_STITCH": ["GATE_ACTION", "RECORD_EVIDENCE_REFERENCE"]
+  },
+  "spine_policy": {
+    "raw_customer_payload_allowed": false,
+    "accepted_fields": [
+      "decision_id",
+      "decision_class",
+      "expected_value",
+      "network_coefficient",
+      "sensitivity_score",
+      "confidence",
+      "recommendation",
+      "reason_codes",
+      "evidence_hash",
+      "chaos_evidence_hash",
+      "chaos_unstable"
+    ]
+  }
+}

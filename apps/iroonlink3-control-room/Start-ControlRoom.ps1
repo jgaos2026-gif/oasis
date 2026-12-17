@@ -9,21 +9,30 @@ if ($args.Count -gt 0) {
 
 Set-Location -LiteralPath $ProjectRoot
 
-$BundledPython = Join-Path $env:USERPROFILE ".cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
-$PythonExe = $null
-
-if (Test-Path -LiteralPath $BundledPython) {
-    $PythonExe = $BundledPython
-}
-else {
-    $PythonExe = "python"
-}
-
 Write-Host ""
-Write-Host "JGAOS2026-GIF ONE ROOM CONTROL ROOM" -ForegroundColor Cyan
-Write-Host "Local proof deck starting on http://127.0.0.1:$Port" -ForegroundColor Green
-Write-Host "Boundary: local-only; no external connectors, payments, SMS, email, or deployment." -ForegroundColor Yellow
+Write-Host "JGAOS2026-GIF OASIS CONTROL ROOM + BRICK 1" -ForegroundColor Cyan
+Write-Host "Integrated Node backend starting on http://127.0.0.1:$Port" -ForegroundColor Green
+Write-Host "Brick 1 boundary: OASIS CLIP; AVA supervised; VERA/SENTINEL authority separated." -ForegroundColor Yellow
+Write-Host "Privileged Brick 1 roles fail closed unless their separate role tokens are configured." -ForegroundColor Yellow
+Write-Host "Real payments remain disabled; only explicit synthetic test payments are implemented." -ForegroundColor Yellow
 Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
 Write-Host ""
 
-& $PythonExe -m http.server $Port --bind 127.0.0.1
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    throw "Node.js 22+ is required to run the OASIS Control Room backend."
+}
+
+$NodeMajor = [int](& node -p "process.versions.node.split('.')[0]")
+if ($NodeMajor -lt 22) {
+    throw "Node.js 22+ is required by the current Supabase client. Detected Node.js $(& node -v)."
+}
+
+if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "node_modules"))) {
+    Write-Host "Installing locked Node dependencies with npm ci..." -ForegroundColor DarkCyan
+    & npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE" }
+}
+
+$env:PORT = [string]$Port
+& node (Join-Path $ProjectRoot "brick1-server.js")
+if ($LASTEXITCODE -ne 0) { throw "OASIS + Brick 1 backend exited with code $LASTEXITCODE" }

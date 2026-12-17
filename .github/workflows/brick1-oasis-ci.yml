@@ -1,0 +1,43 @@
+name: Brick 1 OASIS Integration CI
+
+on:
+  push:
+    branches:
+      - hardening/sovereign-stitch-connectors-v1
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  control-room-node:
+    name: Control Room Node tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/iroonlink3-control-room
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/iroonlink3-control-room/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  sovereign-stitch-python:
+    name: Sovereign Stitch + Brick 1 negative controls
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/iroonlink3-control-room
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Sovereign Stitch negative controls
+        run: python tests/test_sovereign_stitch.py

@@ -1,0 +1,88 @@
+{
+  "id": "SOVEREIGN_STITCH_LOCAL_INTELLIGENCE",
+  "version": "1.1.0",
+  "boundary": "LOCAL_FIRST_VERIFICATION_FIRST",
+  "core_laws": [
+    "NO_ACTIVE_STATE_BECOMES_TRUSTED_STATE_WITHOUT_VERIFICATION",
+    "NOTHING_UNVERIFIED_TOUCHES_THE_CORE_SPINE",
+    "NO_PREDICTION_BECOMES_ACTION_WITHOUT_VERIFICATION",
+    "NO_SELF_CERTIFICATION",
+    "FAILED_TESTS_REMAIN_VISIBLE"
+  ],
+  "trust_path": ["INGRESS", "UNVERIFIED", "VERIFIED", "VALIDATED", "CERTIFIED", "ACTIVE"],
+  "failure_path": ["FAILED", "QUARANTINED", "RECOVERY", "UNVERIFIED"],
+  "components": [
+    {"id": "SB688", "role": "sovereign truth law and quarantine doctrine"},
+    {"id": "SB689", "role": "correctional runtime, watchdog, ledger, containment and recovery"},
+    {"id": "SB699", "role": "predictive field encoder, modulator bus and receptor-gated signals"},
+    {"id": "SB700", "role": "local foundation core, readout heads and memory certification"},
+    {"id": "VERA", "role": "arbitration gate; cannot originate evidence it certifies"},
+    {"id": "QUBEX_1", "role": "independent active validation"},
+    {"id": "QUBEX_2", "role": "independent mirror validation"},
+    {"id": "AVA", "role": "safe interface and Brick 1 operations supervisor; may request and manage routine exceptions but never self-certify"},
+    {"id": "JGA_BRICK_ONE_CLIP", "role": "Jays Graphic Arts commercial CLIP; raw customer/order/payment payloads stay inside Brick 1 data boundary"},
+    {"id": "SENTINEL", "role": "independent Brick 1 production QA authority"},
+    {"id": "ORION", "role": "Brick 1 strategy and proposal authority; cannot execute or certify"},
+    {"id": "GHOST_PHOENIX", "role": "checkpoint and recovery path; certified checkpoints only"}
+  ],
+  "connectors": [
+    {
+      "id": "AVA_TO_STITCH",
+      "source": "AVA",
+      "destination": "SOVEREIGN_STITCH",
+      "default": "read_only",
+      "allowed_actions": ["status.read", "proof.read", "topology.read", "health.read", "request.submit"],
+      "forbidden_actions": ["trust.promote", "certify.self", "spine.raw.write", "credential.export"],
+      "max_capability_ttl_seconds": 300
+    },
+    {
+      "id": "STITCH_TO_OASIS",
+      "source": "SOVEREIGN_STITCH",
+      "destination": "OASIS",
+      "default": "read_only",
+      "allowed_actions": ["status.read", "proof.read", "topology.read", "health.read", "proof.append", "checkpoint.request"],
+      "forbidden_actions": ["spine.raw.write", "credential.export"],
+      "max_capability_ttl_seconds": 300
+    },
+    {
+      "id": "OASIS_TO_BRICK1",
+      "source": "OASIS",
+      "destination": "JGA_BRICK_ONE_CLIP",
+      "default": "request_only",
+      "allowed_actions": ["status.read", "request.submit", "proof.read"],
+      "forbidden_actions": ["trust.promote", "certify.self", "spine.raw.write", "credential.export", "payment.fabricate", "qa.bypass", "release.before_paid"],
+      "max_capability_ttl_seconds": 120
+    },
+    {
+      "id": "BRICK1_TO_STITCH",
+      "source": "JGA_BRICK_ONE_CLIP",
+      "destination": "SOVEREIGN_STITCH",
+      "default": "reference_only",
+      "allowed_actions": ["request.submit", "proof.read", "checkpoint.request"],
+      "forbidden_actions": ["customer.raw.submit", "payment.raw.submit", "artwork.raw.submit", "trust.promote", "certify.self"],
+      "max_capability_ttl_seconds": 120
+    },
+    {
+      "id": "STITCH_TO_SUPABASE",
+      "source": "SOVEREIGN_STITCH",
+      "destination": "SUPABASE",
+      "default": "read_only",
+      "allowed_actions": ["status.read", "proof.read", "request.submit"],
+      "forbidden_actions": ["trust.promote", "certify.self", "spine.raw.write", "credential.export"],
+      "max_capability_ttl_seconds": 120
+    }
+  ],
+  "brick1_governance": {
+    "operating_chain": ["ORION_PROPOSES", "AVA_SUPERVISES", "VERA_AUTHORIZES", "AVA_EXECUTES", "SENTINEL_QA", "VERA_RELEASE_GATE"],
+    "exception_states": ["NORMAL", "RETRYABLE_EXCEPTION", "QUARANTINED", "WAITING_CUSTOMER", "WAITING_PAYMENT", "WAITING_QA", "RECOVERY", "OWNER_REVIEW"],
+    "ava_routine_exception_authority": ["RETRYABLE_EXCEPTION", "WAITING_CUSTOMER", "WAITING_PAYMENT", "WAITING_QA"],
+    "high_risk_exception_requires": ["VERA_OR_OWNER"],
+    "raw_customer_data_crosses_spine": false,
+    "real_payment_execution_enabled": false,
+    "synthetic_cycle_required_before_live_payments": true
+  },
+  "spine_policy": {
+    "raw_payloads_allowed": false,
+    "accepted_references": ["certified_state_ref", "verification_result", "manifest_ref", "checkpoint_ref", "evidence_hash", "brick1_order_ref", "brick1_exception_ref"]
+  }
+}
