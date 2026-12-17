@@ -1,0 +1,33 @@
+{
+  "schema": "oasis.business-brick.foundation/v1",
+  "name": "OASIS Universal Foundation Brick",
+  "status": "design-baseline",
+  "data_policy": {
+    "mode": "local-first",
+    "customer_controls_data": true,
+    "jga_collection_default": "none",
+    "external_exchange": "explicit-minimum-necessary"
+  },
+  "trust_laws": [
+    "CUSTOMER_OWNERSHIP",
+    "LOCAL_FIRST",
+    "MINIMUM_NECESSARY_ACCESS",
+    "NO_SILENT_AUTHORITY",
+    "NO_AUTOMATIC_TRUST",
+    "NO_SELF_CERTIFICATION",
+    "CHECKPOINT_BEFORE_CHANGE",
+    "QUARANTINE_BEFORE_REPAIR",
+    "FAILED_TESTS_REMAIN_VISIBLE",
+    "EVIDENCE_MUST_SURVIVE",
+    "REVERIFY_AFTER_RECOVERY",
+    "MODULAR_REMOVAL",
+    "TIER_MEANS_CAPABILITY",
+    "HUMAN_AUTHORITY_REMAINS",
+    "OFFLINE_WHERE_PRACTICAL"
+  ],
+  "certification_pipeline": ["VERIFY", "VALIDATE", "CERTIFY"],
+  "baseline_protection": ["IronLink", "Watchdog", "SB688"],
+  "optional_protection": ["Phoenix", "Trio"],
+  "optional_local_ai": ["loss-prevention", "employee-training"],
+  "clip_contract_required": true
+}
