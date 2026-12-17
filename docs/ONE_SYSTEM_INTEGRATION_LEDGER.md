@@ -25,7 +25,7 @@ The intended product is one governed JGA environment, not a collection of unrela
 | `jgaos2026-gif/oasis` | OASIS runtime, user installer, control room, Supabase migrations, IROONLINK3 workspace | Current integration host |
 | `jgaos2026-gif/Braided-Computational-Topology-` | BCT Computer reference runtime, resource governor, Braid memory pipeline, Watchdog, IronLink 3 prototype, tests | Existing user-mode runtime; AVA/OASIS end-to-end bridge remains open |
 | `jgaos2026-gif/JGA-Universal-braid` | Canonical two-node Braid contract and handshake rules | Contract reference; live two-machine certification remains open |
-| OASIS foundation-brick PR #15 | Local-first policy manifest and Clip Brick governance baseline | Open design-baseline PR; not yet merged or proof of runtime enforcement |
+| OASIS foundation-brick manifest (`architecture/brick-room/foundation.manifest.json`, PR #15) | Local-first policy manifest and Clip Brick governance baseline | Design baseline merged 2026-12-17; not proof of runtime enforcement |
 | SB688/SB689/SB690/SB712 repositories and packages | Integrity, admission, broker, quorum and containment family | Must be individually mapped to executable code, tests, owners and exact commits before claiming integrated runtime enforcement |
 | JGA application repositories | Jay's Graphic Arts, Talent Agent Plus and other Clip Bricks | Applications remain separate deployables until each has an explicit OASIS adapter and admission contract |
 
