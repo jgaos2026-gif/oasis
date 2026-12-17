@@ -2,7 +2,7 @@
 
 ## Source
 
-- Package: `C:\Users\johna\Downloads\IronLink3_SBT800_TwoNode.zip`
+- Package: `%USERPROFILE%\Downloads\IronLink3_SBT800_TwoNode.zip`
 - Source label: `UAP_REVERSE_ENGINEERING_SOURCE_ZIP`
 - Origin status: `UNVERIFIED_SOURCE_LABEL_ONLY`
 - Install decision: `ADAPT_SAFE_LOCAL_MODULES_ONLY`
